@@ -543,10 +543,6 @@
       openModal('Install on iPhone', '<p>In Safari, tap Share, then "Add to Home Screen".</p>', [['Got it']]);
     }
   };
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').catch(() => { /* offline support is optional */ });
-  }
-
   /* ---------- main loop ---------- */
   const hero = $('#hero').getContext('2d');
   hero.setTransform(2, 0, 0, 2, 0, 0);

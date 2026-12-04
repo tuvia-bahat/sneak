@@ -39,4 +39,4 @@ python tools/serve.py
 
 מוסיפים אובייקט ל-`js/levels.js`, פותחים את http://localhost:8123/tools/verify.html ומוודאים ש-`ok: true`.
 לשלב גדול עם תנאים מוקדמים מגדירים סדר מטרות ב-`tools/verify-worker.js`.
-כשמשנים את רשימת הקבצים מעלים את `VERSION` ב-`sw.js`.
+לפני כל commit מריצים `sh bump.sh`: הוא מעדכן את `version.json` ואת שם המטמון ב-`sw.js`, ודפים פתוחים מתרעננים לבד (`update.js`). קובץ חדש מוסיפים גם לרשימת `FILES` ב-`sw.js`.
