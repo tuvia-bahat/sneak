@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SNEAK – הדמיית פתרון, שלב 7</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; background: #1a2033; color: #ece8df; font-family: system-ui, sans-serif; }
+    body { display: flex; flex-direction: column; height: 100dvh; }
+    iframe { flex: 1; min-height: 0; width: 100%; border: 0; pointer-events: none; }
+    #note { min-height: 48px; padding: 8px 16px; display: grid; place-items: center; text-align: center; font-size: 15px; line-height: 1.35; }
+    nav { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 12px 14px; }
+    button { font: inherit; font-weight: 700; min-height: 48px; padding: 0 18px; border: 0; border-radius: 999px; background: #343d5c; color: inherit; }
+    #play { background: #ff7a3d; color: #141a2b; min-width: 110px; }
+    #count { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <iframe id="game" src="../index.html" title="SNEAK"></iframe>
+  <div id="note"></div>
+  <nav>
+    <button id="again">מההתחלה</button>
+    <button id="play">נגן</button>
+    <button id="step">צעד</button>
+    <span id="count" dir="ltr"></span>
+  </nav>
+  <script>
+    // One solution of level 7: u/r/d/l are steps, w is the Wait button.
+    const PATH = ('uuuurwlu' + 'lwwrdrww' + 'lurwwldr' + 'r' + 'lllluuu' + 'urruu' + 'drrdddd' + 'lldddd').split('');
+    const NAMES = { u: '↑', r: '→', d: '↓', l: '←', w: 'Wait' };
+    // [number of moves already made, what is going on from here]
+    const NOTES = [
+      [0, 'מתקדמים בזהירות ומתחמקים מהשומר שמסייר.'],
+      [8, 'מחכים שהסייר יגיע למקום הנוח. נראה כמו הליכה במקום, וזה העניין.'],
+      [24, 'עכשיו נחשפים בכוונה: השומר מהפינה יעזוב אותה.'],
+      [25, 'בורחים שמאלה ועולים מהצד השני.'],
+      [32, 'לוקחים את השלל מהכספת.'],
+      [37, 'חוזרים דרך הצד שהשומר פינה, ויוצאים.'],
+      [50, 'יצאנו.'],
+    ];
+    const frame = document.getElementById('game');
+    const $ = (id) => document.getElementById(id);
+    // watching the replay must not count as solving the level
+    const saved = localStorage.getItem('sneak.progress');
+    const restore = () => (saved === null
+      ? localStorage.removeItem('sneak.progress')
+      : localStorage.setItem('sneak.progress', saved));
+    window.addEventListener('pagehide', restore);
+
+    let app = null;
+    let done = 0;
+    let timer = 0;
+
+    function show() {
+      const note = NOTES.filter(([at]) => at <= done).pop()[1];
+      const next = done < PATH.length ? `  (הצעד הבא: ${NAMES[PATH[done]]})` : '';
+      $('note').textContent = note + next;
+      $('count').textContent = `${done} / ${PATH.length}`;
+      $('play').textContent = timer ? 'עצור' : 'נגן';
+    }
+    function pause() {
+      clearInterval(timer);
+      timer = 0;
+      show();
+    }
+    function step() {
+      if (!app || done >= PATH.length) return pause();
+      const key = PATH[done++];
+      app.act(key === 'w' ? 'wait' : key);
+      if (done === PATH.length) {
+        setTimeout(restore, 2500);
+        return pause();
+      }
+      show();
+    }
+    function restart() {
+      pause();
+      done = 0;
+      const modal = frame.contentDocument.getElementById('modal');
+      modal.hidden = true;
+      app.startLevel(6);
+      show();
+    }
+    $('play').onclick = () => {
+      if (timer) return pause();
+      if (done >= PATH.length) restart();
+      timer = setInterval(step, 900);
+      show();
+    };
+    $('step').onclick = () => { pause(); step(); };
+    $('again').onclick = restart;
+    frame.onload = () => {
+      app = frame.contentWindow.SNEAK.app;
+      restart();
+    };
+  </script>
+</body>
+</html>
