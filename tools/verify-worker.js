@@ -9,6 +9,21 @@ const STAGES = {
   12: ['r', 'loot', 'win'],
 };
 
+// A guard without a round stands in a corner, or has a wall beside him and turns about.
+// Either way he never faces a wall right in front of him.
+function badPosts(L) {
+  const E = SNEAK.engine;
+  const wall = (g, d) => E.edgeAt(L, g.x, g.y, d) !== ''
+    || ['#', 'C', '$'].includes(E.cellAt(L, g.x + E.DIRS[d][0], g.y + E.DIRS[d][1]));
+  return L.guards.filter((g) => {
+    if (g.route) return false;
+    const corner = (wall(g, 'u') || wall(g, 'd')) && (wall(g, 'l') || wall(g, 'r'));
+    const turns = new Set(g.spin || [g.dir]);
+    const beside = ['u', 'r', 'd', 'l'].some((d) => wall(g, d));
+    return !(corner || (beside && turns.size > 1)) || [...turns].some((d) => wall(g, d));
+  }).map((g) => `${g.x},${g.y}`);
+}
+
 function verify(i) {
   const def = SNEAK.LEVELS[i];
   const L = SNEAK.engine.parseLevel(def);
@@ -23,9 +38,11 @@ function verify(i) {
   }
   // the quiet solution also proves the level when the open-ended search runs out of room
   const shown = best.solved ? best : quiet;
+  const posts = badPosts(L);
   return {
     level: i + 1,
-    ok: !!shown && shown.moves <= def.par,
+    ok: !!shown && shown.moves <= def.par && !posts.length,
+    badPosts: posts,
     alarmsOnBest: best.spotted,
     best: best.solved ? best.moves : `FAIL at ${best.stage}${best.limit ? ' (limit)' : ''}`,
     par: def.par, minAlarms: calm, calm: def.calm || 0,

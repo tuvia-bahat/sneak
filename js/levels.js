@@ -1,4 +1,5 @@
 /* SNEAK levels. 1-5 are drawn by hand as buildings: corridors round blocks of rooms.
+ * A guard who stands still is in a corner, or has his back to a wall and keeps turning.
  * 1-3 teach one thing each; 4 and 5 are real challenges. 6 on are generated mazes, due
  * to be redrawn the same way. Check any change with tools/verify.html. */
 (function (root) {
@@ -8,7 +9,7 @@
     {
       name: 'First Job', par: 30,
       hint: 'The lit tiles are what he sees. Go round the other way, to the safe and back.',
-      plan: [ // one guard watching one side of the corridor
+      plan: [ // he stands in a room corner, watching the corridor through its doorway
         '.SSS.',
         'hhhhh',
         'hCCCh',
@@ -18,10 +19,10 @@
         'hhhhh',
         '.EEE.',
       ],
-      open: ['h1:2', 'h6:2', 'h7:2'],
+      open: ['h1:2', 'h6:2', 'h7:2', 'v4:3-4'],
       items: { E: '2,7', $: '2,0' },
       furniture: [],
-      guards: [{ at: [4, 2], dir: 'd' }],
+      guards: [{ at: [3, 5], dir: 'u' }],
     },
     {
       name: 'On His Round', par: 30,
@@ -42,9 +43,9 @@
       guards: [{ at: [0, 6], dir: 'u', route: [[0, 1], [4, 1], [4, 6]] }],
     },
     {
-      name: 'The Lure', par: 45,
-      hint: 'He guards the safe door. Let him see you, then run round the other side.',
-      plan: [ // one guard standing in front of the safe
+      name: 'The Lure', par: 35,
+      hint: 'From his corner he watches the way to the safe. Let him see you, then run round the other side.',
+      plan: [ // one guard in the corner of the corridor, near the safe
         '.SSS.',
         'hhhhh',
         'hCCCh',
@@ -57,10 +58,10 @@
       open: ['h1:2', 'h6:2', 'h7:2'],
       items: { E: '2,7', $: '2,0' },
       furniture: [],
-      guards: [{ at: [2, 1], dir: 'l' }],
+      guards: [{ at: [4, 1], dir: 'l' }],
     },
     {
-      name: 'Night Shift', par: 55,
+      name: 'Night Shift', par: 60,
       hint: 'Being seen is not losing: draw a guard away, then slip past.',
       plan: [
         'AASSSBB', // offices A and B, the safe room S between them
@@ -78,7 +79,7 @@
       items: { E: '3,9', $: '3,0' },
       furniture: [],
       guards: [
-        { at: [4, 8], dir: 'r' },
+        { at: [0, 8], dir: 'u' },
         { at: [1, 2], dir: 'r', route: [[3, 8]] },
       ],
     },
@@ -102,8 +103,8 @@
       items: { E: '3,10', $: '3,0' },
       furniture: [],
       guards: [
-        { at: [1, 4], dir: 'l' },
-        { at: [5, 2], dir: 'l', route: [[1, 2]] },
+        { at: [5, 2], dir: 'l' },
+        { at: [3, 2], dir: 'u', route: [[3, 6]] },
       ],
     },
     {
