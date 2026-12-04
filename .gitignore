@@ -1,2 +1,5 @@
-__pycache__/
-.claude/settings.local.json
+# tools that can solve levels stay on this computer: nothing public gives a solution away
+tools/solver.js
+tools/design.js
+tools/verify.html
+tools/verify-worker.js

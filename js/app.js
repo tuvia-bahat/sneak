@@ -14,13 +14,24 @@
   const MAX_ZOOM = 2.2;
 
   /* ---------- progress ---------- */
-  let progress = {};
-  try { progress = JSON.parse(localStorage.getItem('sneak.progress')) || {}; } catch (e) { progress = {}; }
-  const save = () => {
-    try { localStorage.setItem('sneak.progress', JSON.stringify(progress)); } catch (e) { /* ignore */ }
+  // kept by level name, so that adding or moving levels never hands out stars for one not played
+  const STORE = 'sneak.progress.part1';
+  const read = (key) => {
+    try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
   };
-  const starsOf = (i) => (progress[i] ? progress[i].stars : 0);
-  const unlocked = (i) => i === 0 || !!progress[i - 1];
+  const progress = read(STORE) || {};
+  if (!read(STORE)) {
+    // from before part 1 (kept by position): only these two levels are still the same ones
+    const old = read('sneak.progress') || {};
+    if (old[0]) progress['First Job'] = old[0];
+    if (old[6]) progress['The Branch'] = old[6];
+  }
+  const save = () => {
+    try { localStorage.setItem(STORE, JSON.stringify(progress)); } catch (e) { /* ignore */ }
+  };
+  const resultOf = (i) => progress[LEVELS[i].name];
+  const starsOf = (i) => (resultOf(i) ? resultOf(i).stars : 0);
+  const unlocked = (i) => i === 0 || !!resultOf(i) || !!resultOf(i - 1);
 
   /* ---------- game state ---------- */
   let game = null; // { index, L, theme, box, state, history, anim, aiming, moves, movesFor }
@@ -73,7 +84,7 @@
     let current = null;
     LEVELS.forEach((def, i) => {
       const open = unlocked(i);
-      const done = !!progress[i];
+      const done = !!resultOf(i);
       const x = swing(i);
       const stop = document.createElement('div');
       stop.className = 'stop';
@@ -126,15 +137,14 @@
 
   const HELP = `<ul>
     <li>Tap a neighbouring tile to move. Press Wait to stay where you are.</li>
-    <li>Reach the safe, take the loot, leave by the entrance or an exit.</li>
-    <li>Use a safe or power panel by tapping it from the next tile.</li>
-    <li><b style="color:#a56a00">Lit</b> tiles are watched. A guard sees everything ahead and beside him that no wall, closed door or tall object hides.</li>
+    <li>Reach the safe, take the loot, leave the way you came.</li>
+    <li>Open the safe by tapping it from the next tile.</li>
+    <li><b style="color:#a56a00">Lit</b> tiles are watched. A guard sees everything ahead and beside him that no wall or tall object hides.</li>
     <li>A guard who spots you shows <b style="color:var(--coral)">!</b> and walks to where he last saw you, then goes back.</li>
     <li>Guards in eye contact alert each other.</li>
-    <li>Doors open by themselves and shut behind you: nobody sees through them. A gap with no door is always open.</li>
     <li>Drag to look around, pinch or scroll to zoom.</li>
     <li>A guard who loses you walks to where he last saw you, then follows the way you went.</li>
-    <li>Keyboard: arrows / WASD move, Space waits, Z undoes, R restarts, F shoots.</li>
+    <li>Keyboard: arrows / WASD move, Space waits, Z undoes, R restarts.</li>
   </ul>`;
 
   /* ---------- level flow ---------- */
@@ -290,8 +300,8 @@
     const ace = def.ace || Math.round(def.par * 0.85);
     const sharp = s.turns <= ace;
     const stars = 1 + fast + sharp;
-    const best = progress[index];
-    progress[index] = {
+    const best = resultOf(index);
+    progress[def.name] = {
       stars: Math.max(stars, starsOf(index)),
       turns: best ? Math.min(best.turns, s.turns) : s.turns,
     };
@@ -299,7 +309,7 @@
     audio.play('win');
     const last = index === LEVELS.length - 1;
     const row = (ok, label) => `<div class="check${ok ? '' : ' no'}">${label}</div>`;
-    openModal(last ? 'All jobs done' : 'Clean getaway', `
+    openModal(last ? 'Part 1 complete' : 'Clean getaway', `
       <div class="stars">${starRow(stars)}</div>
       <div class="checks">
         ${row(true, `Job done in ${s.turns} turns`)}
@@ -511,7 +521,7 @@
   document.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { audio.play('click'); show(b.dataset.go); }; });
   $('#btn-play').onclick = () => { audio.play('click'); show('levels'); };
   $('#btn-help').onclick = () => openModal('How to play', HELP, [['Got it']]);
-  $('#btn-info').onclick = () => openModal(LEVELS[game.index].name, `<p>${LEVELS[game.index].hint}</p>${HELP}`, [['Back to the game']]);
+  $('#btn-info').onclick = () => openModal('How to play', HELP, [['Back to the game']]);
   $('#btn-wait').onclick = () => act('wait');
   $('#btn-restart').onclick = () => startLevel(game.index);
   $('#btn-shoot').onclick = () => setAiming(!game.aiming);
