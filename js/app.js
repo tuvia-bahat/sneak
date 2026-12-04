@@ -133,7 +133,7 @@
 
   function updateHud() {
     const { state: s, index, history } = game;
-    $('#level-stats').textContent = `Level ${index + 1} · Turn ${s.turns} / ${LEVELS[index].par}`;
+    $('#level-stats').textContent = `Level ${index + 1} · Turn ${s.turns}`;
     const items = [];
     if (s.loot) items.push(['#ffbe3d', 'Loot']);
     if (s.keys.includes('r')) items.push(['#ef5468', 'Red key']);
@@ -287,9 +287,9 @@
     openModal(last ? 'All jobs done' : 'Clean getaway', `
       <div class="stars">${starRow(stars)}</div>
       <div class="checks">
-        ${row(true, 'Job done')}
-        ${row(fast, `Within ${def.par} turns (you took ${s.turns})`)}
-        ${row(sharp, `Within ${ace} turns`)}
+        ${row(true, `Job done in ${s.turns} turns`)}
+        ${row(fast, 'Quick work')}
+        ${row(sharp, 'Master thief')}
       </div>`, [
       last ? ['All levels', () => show('levels')] : ['Next level', () => startLevel(index + 1)],
       ['Replay', () => startLevel(index), ''],
