@@ -12,7 +12,7 @@
  *   items      { E, X, $, P, r, b, g } -> "x,y" or a list of them
  *              entrance, emergency exits, safe, power panel, keys, pistol
  *   furniture  "type x,y [WxH]" – blocks walking; only TALL types also block sight
- *   guards     [{ at: [x, y], dir, path, spin, range, card }]
+ *   guards     [{ at: [x, y], dir, path, spin, card }]
  *
  * Edges are written "v3:0-4" (vertical line on the left of column 3, rows 0..4)
  * or "h2:1-5" (horizontal line on top of row 2, columns 1..5).
@@ -23,8 +23,7 @@
 
   const DIRS = { u: [0, -1], r: [1, 0], d: [0, 1], l: [-1, 0] };
   const ORDER = ['u', 'r', 'd', 'l']; // fixed tie-break order
-  const DEFAULT_RANGE = 4;
-  const TALL = ['closet', 'pillar', 'shelf'];
+    const TALL = ['closet', 'pillar', 'shelf'];
   /* Edge ids: vertical edges first (h rows of w+1), then horizontal (h+1 rows of w). */
   function edgeId(L, x, y, dir) {
     if (dir === 'l' || dir === 'r') return y * (L.w + 1) + x + (dir === 'r' ? 1 : 0);
@@ -111,7 +110,6 @@
     return {
       id, x, y,
       dir: cfg.dir || 'd',
-      range: cfg.range || DEFAULT_RANGE,
       route: route.length > 1 ? route : null,
       spin: cfg.spin || null,
       card: !!cfg.card,
@@ -202,14 +200,13 @@
   }
 
   /* Is tile (tx,ty) seen by a guard at (g.x,g.y) facing dir?
-   * The view is a 90° cone ahead plus the line to his immediate left and right. */
+   * He sees everything level with him or ahead of him that has a clear line of sight:
+   * no range limit, only walls, closed doors and tall furniture hide. */
   function sees(L, s, g, tx, ty, dir = g.dir) {
     const [fx, fy] = DIRS[dir];
     const dx = tx - g.x, dy = ty - g.y;
     const forward = dx * fx + dy * fy;
-    const side = Math.abs(dx * fy - dy * fx);
-    if (forward < 0 || forward > g.range) return false;
-    if (forward === 0 ? side < 1 || side > g.range : side > forward) return false;
+    if (forward < 0 || (dx === 0 && dy === 0)) return false;
     return lineClear(L, s, g.x, g.y, tx, ty);
   }
 
@@ -492,8 +489,8 @@
     for (const g of s.guards) {
       if (!g.alive || (onlyId && g.id !== onlyId)) continue;
       const level = g.mode === 'alert' ? 2 : 1;
-      for (let y = g.y - g.range; y <= g.y + g.range; y++) {
-        for (let x = g.x - g.range; x <= g.x + g.range; x++) {
+      for (let y = 0; y < L.h; y++) {
+        for (let x = 0; x < L.w; x++) {
           if (!inside(L, x, y) || opaque(L, s, x, y)) continue;
           if (sees(L, s, g, x, y)) out[y * L.w + x] = Math.max(out[y * L.w + x], level);
         }

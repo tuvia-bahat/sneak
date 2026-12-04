@@ -64,7 +64,7 @@
     },
     {
       name: 'Spinner', par: 40, calm: 1,
-      hint: 'This guard turns in place, a quarter every two turns. Cabinets hide you.',
+      hint: 'This guard turns in place every three turns. Cabinets hide you.',
       plan: [
         '..aaa..',
         '..aaa..',
@@ -78,8 +78,10 @@
       ],
       doors: { '+': ['h2:4', 'h7:2'] },
       items: { E: '3,8', $: '3,0' },
-      furniture: ['closet 1,3', 'closet 5,3', 'closet 1,5', 'closet 5,5'],
-      guards: [{ at: [3, 4], dir: 'u', spin: ['u', 'u', 'r', 'r', 'd', 'd', 'l', 'l'], range: 2 }],
+      furniture: ['closet 1,3', 'closet 5,3', 'closet 1,5', 'closet 5,5', 'closet 5,6', 'closet 3,5'],
+      guards: [
+        { at: [3, 2], dir: 'l', spin: ['l', 'l', 'l', 'u', 'u', 'u'] },
+      ],
     },
     {
       name: 'Bait', par: 45, calm: 1,
@@ -141,10 +143,10 @@
       ],
       doors: { '+': ['h4:1', 'h4:6', 'h7:5'], R: ['h7:1'] },
       items: { E: '0,0', r: '7,0', $: '0,10', X: '6,10' },
-      furniture: ['table 1,1 2x1', 'bed 4,0 2x1', 'closet 3,5', 'sofa 3,9 2x1'],
+      furniture: ['table 1,1 2x1', 'bed 4,0 2x1', 'closet 3,5', 'sofa 3,9 2x1', 'pillar 0,2', 'pillar 3,6'],
       guards: [
-        { at: [1, 6], dir: 'r', path: 'r4', range: 2 },
-        { at: [5, 2], dir: 'l', spin: ['l', 'l', 'u', 'u'], range: 2 },
+        { at: [5, 10], dir: 'l', path: 'l2' },
+        { at: [1, 9], dir: 'd', spin: ['d', 'd', 'd', 'r', 'r', 'r'] },
       ],
     },
     {
@@ -165,8 +167,8 @@
       items: { E: '3,8', $: '3,0' },
       furniture: ['pillar 3,4', 'pillar 3,5'],
       guards: [
-        { at: [0, 3], dir: 'r', spin: ['r', 'r', 'd', 'd'], range: 2 },
-        { at: [6, 3], dir: 'l', spin: ['l', 'l', 'u', 'u'], range: 2 },
+        { at: [0, 3], dir: 'r', spin: ['r', 'r', 'd', 'd'] },
+        { at: [6, 3], dir: 'l', spin: ['l', 'l', 'u', 'u'] },
       ],
     },
     {
@@ -205,10 +207,10 @@
       ],
       doors: { '+': ['v3:1', 'v5:1', 'v5:5'], Z: ['v3:5'] },
       items: { E: '0,0', P: '7,0', $: '0,7', X: '7,7' },
-      furniture: ['sofa 0,2 2x1', 'desk 5,2 2x1', 'table 6,5'],
+      furniture: ['sofa 0,2 2x1', 'desk 5,2 2x1', 'table 6,5', 'pillar 2,0', 'pillar 4,5', 'closet 2,7'],
       guards: [
-        { at: [7, 1], dir: 'r', spin: ['r', 'r', 'd', 'd'], range: 2 },
-        { at: [1, 7], dir: 'd', spin: ['d', 'd', 'r', 'r'], range: 3 },
+        { at: [5, 5], dir: 'u', spin: ['u', 'u', 'u', 'r', 'r', 'r'] },
+        { at: [4, 4], dir: 'r', spin: ['r', 'r', 'r', 'd', 'd', 'd'] },
       ],
     },
     {
@@ -231,7 +233,7 @@
       furniture: ['closet 3,4', 'closet 3,5', 'desk 5,0 2x1', 'sofa 4,9 2x1'],
       guards: [
         { at: [1, 3], dir: 'r', path: 'r5', card: true },
-        { at: [5, 5], dir: 'd', spin: ['d', 'l', 'u', 'r'], range: 3 },
+        { at: [5, 5], dir: 'd', spin: ['d', 'l', 'u', 'r'] },
       ],
     },
     {
@@ -261,13 +263,11 @@
         'desk 9,4 2x1', 'closet 8,6', 'bed 9,6 2x1',
         'bed 0,6 2x2', 'sofa 0,9', 'toilet 4,7', 'bath 3,8',
         'counter 5,9 2x1', 'counter 6,7 1x2', 'table 8,8 2x1',
-        'desk 13,8 1x2', 'sofa 8,11 2x1', 'sofa 10,11 1x2', 'table 8,12',
-      ],
+        'desk 13,8 1x2', 'sofa 8,11 2x1', 'sofa 10,11 1x2', 'table 8,12', 'closet 10,9', 'closet 10,10'],
       guards: [
-        { at: [7, 12], dir: 'd', spin: ['d', 'd', 'l', 'l'], range: 3 },
-        { at: [9, 7], dir: 'r', path: 'r2', range: 2 },
-        { at: [7, 7], dir: 'd', path: 'd4', range: 2 },
-        { at: [2, 7], dir: 'd', spin: ['d', 'd', 'l', 'l'], range: 3 },
+        { at: [11, 8], dir: 'd', spin: ['d', 'd', 'u', 'u'] },
+        { at: [7, 13], dir: 'd', spin: ['d', 'd', 'd', 'l', 'l', 'l'] },
+        { at: [3, 9], dir: 'l', spin: ['l', 'l', 'l', 'r', 'r', 'r'] },
       ],
     },
   ];

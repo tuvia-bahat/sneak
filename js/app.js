@@ -96,10 +96,11 @@
     <li>Tap a neighbouring tile to move. Tap yourself to wait.</li>
     <li>Reach the safe, take the loot, leave by the entrance or an exit.</li>
     <li>Use a safe or power panel by tapping it from the next tile.</li>
-    <li><b style="color:#a56a00">Lit</b> tiles are watched. Guards see ahead, and along the row to their left and right.</li>
+    <li><b style="color:#a56a00">Lit</b> tiles are watched. A guard sees everything ahead and beside him that no wall, closed door or tall object hides.</li>
     <li>A guard who spots you shows <b style="color:var(--coral)">!</b> and walks to where he last saw you, then goes back.</li>
     <li>Guards in eye contact alert each other.</li>
-    <li>Drag to look around, pinch to zoom, tap a guard to see his view.</li>
+    <li>Drag to look around, pinch or scroll to zoom, tap a guard to see his view.</li>
+    <li>Keyboard: arrows / WASD move, Space waits, Z undoes, R restarts, F shoots.</li>
   </ul>`;
 
   function toast(message, ms = 3200) {
@@ -329,7 +330,7 @@
 
   /* Show the whole model; on big ones start close to the player unless "all" was asked. */
   function fitCamera(all) {
-    const fit = Math.min(fitZoom(), 96 / TILE_W);
+    const fit = Math.min(fitZoom(), 124 / TILE_W);
     const close = !all && fit < TAP_PX / TILE_W;
     const b = game.box;
     cam.zoom = close ? CLOSE_PX / TILE_W : fit;
