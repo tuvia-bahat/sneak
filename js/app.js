@@ -15,16 +15,15 @@
 
   /* ---------- progress ---------- */
   // kept by level name, so that adding or moving levels never hands out stars for one not played
-  const STORE = 'sneak.progress.part1';
+  const STORE = 'sneak.progress.part1.v2';
   const read = (key) => {
     try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
   };
   const progress = read(STORE) || {};
   if (!read(STORE)) {
-    // from before part 1 (kept by position): only these two levels are still the same ones
-    const old = read('sneak.progress') || {};
-    if (old[0]) progress['First Job'] = old[0];
-    if (old[6]) progress['The Branch'] = old[6];
+    // levels 1-14 were redrawn since; The Branch is the one level that is still the same
+    const done = (read('sneak.progress.part1') || {})['The Branch'] || (read('sneak.progress') || {})[6];
+    if (done) progress['The Branch'] = done;
   }
   const save = () => {
     try { localStorage.setItem(STORE, JSON.stringify(progress)); } catch (e) { /* ignore */ }
