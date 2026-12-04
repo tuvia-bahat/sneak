@@ -445,7 +445,7 @@
   /* Figures stand above their tile, so a touch on the body counts too. */
   const onFigure = (w, x, y) => {
     const [px, py] = R.project(x + 0.5, y + 0.5);
-    return Math.abs(w.x - px) < 17 && w.y > py - 50 && w.y < py + 8;
+    return Math.abs(w.x - px) < 17 && w.y > py - 40 && w.y < py + 9;
   };
 
   function tap(p) {
@@ -591,7 +591,7 @@
       });
       if (game.anim && t >= 1) finishTurn();
     } else if ($('#home').classList.contains('active')) {
-      R.drawHero(hero, 340, 240, time);
+      R.drawHero(hero, 340, 300, time);
     }
     requestAnimationFrame(frame);
   }

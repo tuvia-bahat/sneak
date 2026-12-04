@@ -1,6 +1,6 @@
 /* SNEAK – offline support. Network first, so updates show up; cache when offline.
  * Bump VERSION when the file list changes. */
-const VERSION = 'sneak-v5';
+const VERSION = 'sneak-v6';
 const FILES = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
   'js/engine.js', 'js/levels.js', 'js/render.js', 'js/audio.js', 'js/app.js',

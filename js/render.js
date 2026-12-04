@@ -9,10 +9,10 @@
   'use strict';
 
   const HX = 34;   // half width of a tile diamond
-  const HY = 21;   // half height of a tile diamond
-  const HZ = 40;   // screen height of one unit of z
-  const SLAB = 0.2;
-  const WALL = 0.36;
+  const HY = 30;   // half height of a tile diamond: the higher, the more from above
+  const HZ = 24;   // screen height of one unit of z
+  const SLAB = 0.28;
+  const WALL = 0.4;
   const WT = 0.07; // half thickness of a wall
 
   const E = root.SNEAK.engine;
@@ -473,8 +473,8 @@
     g.addColorStop(1, look.coatShade);
     c.beginPath();
     c.moveTo(x - 12, y);
-    c.bezierCurveTo(x - 11, y - 12, x - 8, y - 25, x, y - 25);
-    c.bezierCurveTo(x + 8, y - 25, x + 11, y - 12, x + 12, y);
+    c.bezierCurveTo(x - 12, y - 10, x - 10, y - 18, x, y - 18);
+    c.bezierCurveTo(x + 10, y - 18, x + 12, y - 10, x + 12, y);
     c.quadraticCurveTo(x, y + 7, x - 12, y);
     c.fillStyle = g;
     c.fill();
@@ -484,16 +484,16 @@
 
     if (look.bag && !front) ellipse(c, x - fx * 9, y - 14, 9, 10, GOLD, '#fff', 1.2);
 
-    const hy = y - 32;
+    const hy = y - 23;
     const brim = () => {
       const [gx, gy] = E.DIRS[dir];
       const at = (ahead, across) => {
         const [px, py] = project(gx * ahead - gy * across, gy * ahead + gx * across);
-        return [x + px, hy - 3 + py];
+        return [x + px, hy - 4 + py];
       };
       c.beginPath();
-      c.moveTo(...at(0.1, -0.17));
-      c.bezierCurveTo(...at(0.5, -0.18), ...at(0.5, 0.18), ...at(0.1, 0.17));
+      c.moveTo(...at(0.12, -0.14));
+      c.bezierCurveTo(...at(0.43, -0.13), ...at(0.43, 0.13), ...at(0.12, 0.14));
       c.closePath();
       c.fillStyle = look.brim;
       c.fill();
@@ -505,16 +505,16 @@
     if (!front) brim();
     ellipse(c, x, hy, 9.5, 9.5, front ? look.skin : look.hair);
     if (front) {
-      ellipse(c, x + fx * 4 - 3, hy + 2, 1.4, 1.7, '#2d2540');
-      ellipse(c, x + fx * 4 + 3, hy + 2, 1.4, 1.7, '#2d2540');
+      ellipse(c, x + fx * 4 - 3, hy + 4, 1.4, 1.5, '#2d2540');
+      ellipse(c, x + fx * 4 + 3, hy + 4, 1.4, 1.5, '#2d2540');
     }
     // crown
     c.beginPath();
     c.arc(x, hy - 2, 10.2, Math.PI, 0);
-    c.quadraticCurveTo(x, hy + 1.5, x - 10.2, hy - 2);
+    c.bezierCurveTo(x + 9, hy + 5, x - 9, hy + 5, x - 10.2, hy - 2);
     c.fillStyle = look.cap;
     c.fill();
-    ellipse(c, x, hy - 12, 2.2, 1.7, look.button);
+    ellipse(c, x, hy - 5, 2.4, 2.1, look.button);
     if (front) brim();
   }
 
