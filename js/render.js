@@ -323,12 +323,52 @@
     text(c, entrance ? 'IN' : 'EXIT', px, py, 11, active ? '#06321f' : '#7fe0bb', 700);
   }
 
-  /* The goal: a gold block, dull once emptied. */
-  function drawSafe(c, b, opened) {
+  /* The goal: a steel safe on short feet, with a combination dial and a spoked handle.
+   * The gold "$" over it goes away once it has been emptied and left open. */
+  function drawSafe(c, b, opened, front, time) {
     const { u0, v0, u1, v1 } = b;
-    const colors = opened ? ['#6b7491', '#545c76', '#444b62'] : [GOLD, '#e0a02a', '#bd841c'];
-    prism(c, u0, v0, u1, v1, 0, 0.55, ...colors);
-    ellipse(c, ...project((u0 + u1) / 2, v1, 0.28), 4.5, 5, '#141a2b');
+    const Z0 = 0.09, Z1 = 1;
+    // a point on the door side: a runs across it, z up it, out is away from the safe
+    const at = (a, z, out = 0) => (front === 'u'
+      ? project(u1 + out, lerp(v1, v0, a), z)
+      : project(lerp(u0, u1, a), v1 + out, z));
+    const panel = (a0, a1, z0, z1, fill, out = 0) => poly(c,
+      [at(a0, z0, out), at(a1, z0, out), at(a1, z1, out), at(a0, z1, out)], fill, '#252c3d', 1.2);
+    // a circle lying in the door; r is its radius on screen
+    const wheel = (a, z, r) => Array.from({ length: 20 }, (_, i) => {
+      const turn = (i / 20) * Math.PI * 2;
+      return at(a + (Math.cos(turn) * r) / 32, z + (Math.sin(turn) * r) / HZ);
+    });
+
+    for (const [u, v] of [[u0 + 0.09, v1 - 0.09], [u1 - 0.09, v1 - 0.09], [u1 - 0.09, v0 + 0.09]]) {
+      cylinder(c, u, v, 0, Z0 + 0.02, 0.05, '#2b3244', '#2b3244', '#1b2030');
+    }
+    prism(c, u0, v0, u1, v1, Z0, Z1, '#cdd5e1', '#8c97ab', '#6d788d');
+    if (opened) {
+      panel(0.12, 0.88, Z0 + 0.1, Z1 - 0.1, '#141a2b');
+      line(c, [at(0.14, 0.52), at(0.86, 0.52)], '#4a5368', 2);
+      // the door, swung out on its hinges
+      poly(c, [at(0.12, Z0 + 0.1), at(0.12, Z0 + 0.1, 0.34), at(0.12, Z1 - 0.1, 0.34), at(0.12, Z1 - 0.1)],
+        '#a9b4c6', '#252c3d', 1.2);
+      return;
+    }
+    panel(0.1, 0.9, Z0 + 0.08, Z1 - 0.08, '#aab5c7');
+    for (const z of [0.32, 0.76]) line(c, [at(0.14, z - 0.07), at(0.14, z + 0.07)], '#252c3d', 3); // hinges
+    // dial
+    poly(c, wheel(0.39, 0.56, 6.5), '#e9eef5', '#252c3d', 1.3);
+    poly(c, wheel(0.39, 0.56, 3), '#252c3d');
+    line(c, [at(0.39, 0.56), at(0.39, 0.56 + 6 / HZ)], CORAL, 1.6);
+    // handle
+    for (let k = 0; k < 3; k++) {
+      const turn = (k / 3) * Math.PI * 2 + 0.5;
+      line(c, [at(0.73, 0.5), at(0.73 + (Math.cos(turn) * 4.5) / 32, 0.5 + (Math.sin(turn) * 4.5) / HZ)], GOLD, 2);
+    }
+    poly(c, wheel(0.73, 0.5, 1.7), GOLD);
+    // the marker that says: this is what you came for
+    const [x, y] = project((u0 + u1) / 2, (v0 + v1) / 2, Z1);
+    const by = y - 20 + Math.sin(time / 330) * 2;
+    ellipse(c, x, by, 10, 10, GOLD, '#fff', 2);
+    text(c, '$', x, by + 0.5, 14, '#141a2b', 800);
   }
 
   function drawPanel(c, b, powered) {
@@ -364,7 +404,9 @@
     c.restore();
   }
 
-  /* ---------- figures: board-game pieces with a peaked cap ---------- */
+  /* ---------- figures: board-game pieces ----------
+   * Only guards wear a peaked cap: its peak is what shows where they look.
+   * The thief goes bare-headed, behind a burglar's eye mask. */
 
   const screenDir = (dir) => {
     const [dx, dy] = E.DIRS[dir];
@@ -380,13 +422,15 @@
 
     // base disc with a pointer showing the way it faces
     cylinder(c, u, v, lift + 0.01, lift + 0.09, 0.27, look.baseTop, look.base, look.baseShade);
-    const [dx, dy] = E.DIRS[dir];
-    const z = lift + 0.092;
-    poly(c, [
-      project(u + dx * 0.4, v + dy * 0.4, z),
-      project(u + dx * 0.2 - dy * 0.11, v + dy * 0.2 + dx * 0.11, z),
-      project(u + dx * 0.2 + dy * 0.11, v + dy * 0.2 - dx * 0.11, z),
-    ], look.pointer);
+    if (look.pointer) {
+      const [dx, dy] = E.DIRS[dir];
+      const z = lift + 0.092;
+      poly(c, [
+        project(u + dx * 0.4, v + dy * 0.4, z),
+        project(u + dx * 0.2 - dy * 0.11, v + dy * 0.2 + dx * 0.11, z),
+        project(u + dx * 0.2 + dy * 0.11, v + dy * 0.2 - dx * 0.11, z),
+      ], look.pointer);
+    }
 
     const [x, y] = project(u, v, lift + 0.09);
 
@@ -410,26 +454,34 @@
     if (look.bag && !front) ellipse(c, x - fx * 9, y - 14, 9, 10, GOLD, '#fff', 1.2);
 
     const hy = y - 23;
-    const brim = () => {
+    if (look.badge && front) ellipse(c, x + fx * 4 - 4, y - 9, 2.6, 2.8, GOLD, '#141a2b', 0.8);
+    if (look.cap) capHead(c, x, hy, dir, front, look);
+    else maskHead(c, x, hy, fx, front, look);
+  }
+
+  function capHead(c, x, hy, dir, front, look) {
+    // a long pale peak, drawn flat in the direction the guard looks
+    const peak = () => {
       const [gx, gy] = E.DIRS[dir];
       const at = (ahead, across) => {
         const [px, py] = project(gx * ahead - gy * across, gy * ahead + gx * across);
         return [x + px, hy - 4 + py];
       };
       c.beginPath();
-      c.moveTo(...at(0.12, -0.14));
-      c.bezierCurveTo(...at(0.43, -0.13), ...at(0.43, 0.13), ...at(0.12, 0.14));
+      c.moveTo(...at(0.1, -0.16));
+      c.bezierCurveTo(...at(0.56, -0.17), ...at(0.56, 0.17), ...at(0.1, 0.16));
       c.closePath();
       c.fillStyle = look.brim;
       c.fill();
-      c.strokeStyle = 'rgba(255,255,255,0.55)';
-      c.lineWidth = 1;
+      c.strokeStyle = '#10131f';
+      c.lineWidth = 1.4;
       c.stroke();
     };
 
-    if (!front) brim();
+    if (!front) peak();
     ellipse(c, x, hy, 9.5, 9.5, front ? look.skin : look.hair);
     if (front) {
+      const fx = screenDir(dir)[0];
       ellipse(c, x + fx * 4 - 3, hy + 4, 1.4, 1.5, '#2d2540');
       ellipse(c, x + fx * 4 + 3, hy + 4, 1.4, 1.5, '#2d2540');
     }
@@ -439,14 +491,36 @@
     c.bezierCurveTo(x + 9, hy + 5, x - 9, hy + 5, x - 10.2, hy - 2);
     c.fillStyle = look.cap;
     c.fill();
-    ellipse(c, x, hy - 5, 2.4, 2.1, look.button);
-    if (front) brim();
+    c.strokeStyle = 'rgba(236,232,223,0.45)';
+    c.lineWidth = 1;
+    c.stroke();
+    ellipse(c, x, hy - 5, 2.4, 2.1, GOLD);
+    if (front) peak();
+  }
+
+  /* Cropped hair and a black eye mask, tied at the back. */
+  function maskHead(c, x, hy, fx, front, look) {
+    ellipse(c, x, hy, 9.8, 9.8, front ? look.skin : look.hair, 'rgba(10,14,32,0.85)', 1);
+    if (front) {
+      c.beginPath();
+      c.arc(x, hy, 9.8, Math.PI * 1.1, Math.PI * 1.9);
+      c.quadraticCurveTo(x, hy - 5.5, x - 9.3, hy - 3);
+      c.fillStyle = look.hair;
+      c.fill();
+      const gx = x + fx * 3.5;
+      line(c, [[x - 8.4, hy + 1.2], [x + 8.4, hy + 1.2]], '#10131f', 6.4);
+      for (const side of [-3.4, 3.4]) ellipse(c, gx + side, hy + 1.3, 1.7, 1.4, '#fff');
+    } else {
+      line(c, [[x - 9.4, hy + 1], [x + 9.4, hy + 1]], '#10131f', 2.6);
+      line(c, [[x, hy + 1], [x - 3, hy + 7]], '#10131f', 1.8);
+      line(c, [[x, hy + 1], [x + 3, hy + 7]], '#10131f', 1.8);
+    }
   }
 
   function drawThief(c, u, v, dir, loot, lift) {
     figure(c, u, v, dir, lift, {
       baseTop: '#ffb48a', base: '#ff7a3d', baseShade: '#b9471a', pointer: '#fff',
-      coat: '#ff8a47', coatShade: '#cc4e17', cap: '#1d2540', brim: '#0d1224', button: '#ff8a47',
+      coat: '#ff8a47', coatShade: '#cc4e17',
       skin: '#f8c9a0', hair: '#4a3148', bag: loot,
     });
   }
@@ -455,11 +529,10 @@
     const alert = guard.mode === 'alert';
     const coat = alert ? ['#f0645a', '#a8261f'] : guard.card ? ['#2fb8ae', '#0f766f'] : ['#2b3350', '#11162a'];
     figure(c, u, v, guard.dir, lift, {
-      baseTop: '#ece8df', base: '#c9c4b8', baseShade: '#aaa598', pointer: alert ? CORAL : GOLD,
+      baseTop: '#ece8df', base: '#c9c4b8', baseShade: '#aaa598', 
       coat: coat[0], coatShade: coat[1],
-      cap: alert ? '#a5203a' : guard.card ? '#0b5f59' : '#1f1b2e',
-      brim: alert ? '#7e162b' : guard.card ? '#07433f' : '#100e19',
-      button: GOLD, skin: '#eab088', hair: '#3a2a2a', bag: false,
+      cap: alert ? '#a5203a' : guard.card ? '#0b5f59' : '#2b3350', brim: '#ece8df',
+      skin: '#eab088', hair: '#3a2a2a', badge: true, bag: false,
     });
     if (alert || guard.mode === 'return') {
       const [x, y] = project(u, v, lift);
@@ -480,7 +553,7 @@
     ellipse(c, -14, 0, 5, 11, '#25212f');
     ellipse(c, 0, 0, 15, 8, '#55506b');
     ellipse(c, 17, 0, 8, 8, '#eab088');
-    ellipse(c, 25, 6, 8, 4, '#1f1b2e');
+    ellipse(c, 25, 6, 8, 4, '#2b3350');
     c.restore();
   }
 
@@ -544,6 +617,19 @@
     }
   }
 
+  /* A tile you can move to: a soft orange wash framed by four corner marks that breathe. */
+  function drawTarget(c, x, y, time) {
+    const inset = 0.13 + 0.025 * Math.sin(time / 380);
+    const a = x + inset, b = x + 1 - inset, d = y + inset, e = y + 1 - inset;
+    plate(c, a, d, b, e, 0.01, 'rgba(255,122,61,0.16)');
+    const arm = 0.2;
+    for (const [u, v, su, sv] of [[a, d, 1, 1], [b, d, -1, 1], [b, e, -1, -1], [a, e, 1, -1]]) {
+      const corner = [project(u + su * arm, v, 0.012), project(u, v, 0.012), project(u, v + sv * arm, 0.012)];
+      line(c, corner, THEME.ink, 5);
+      line(c, corner, '#ff8a47', 2.8);
+    }
+  }
+
   /* view: { L, theme, prev, mid, next, t (0..1), tiles, focus, moves, particles, time } */
   function draw(c, canvas, cam, view) {
     const { L, theme, prev, mid, next, t, tiles, time } = view;
@@ -559,10 +645,7 @@
     if (view.focus) drawFocus(c, L, view, theme);
 
     // places you can tap right now
-    const pulse = 0.5 + 0.5 * Math.sin(time / 300);
-    for (const [x, y] of view.moves) {
-      ring(c, x + 0.5, y + 0.5, 0.012, 0.23 + pulse * 0.03, 'rgba(255,138,71,0.35)', '#ffd2b8', 2);
-    }
+    for (const [x, y] of view.moves) drawTarget(c, x, y, time);
 
     // flat things first, then everything that stands up, back to front
     for (let i = 0; i < L.cells.length; i++) {
@@ -591,8 +674,10 @@
     for (let i = 0; i < L.cells.length; i++) {
       const cell = L.cells[i], x = i % L.w, y = Math.floor(i / L.w);
       if (cell === '$' || cell === 'P') {
-        const b = spot(x + 0.5, y + 0.5, 0.33);
-        b.paint = cell === '$' ? () => drawSafe(c, b, next.loot) : () => drawPanel(c, b, next.power);
+        const b = spot(x + 0.5, y + 0.5, cell === '$' ? 0.37 : 0.33);
+        b.paint = cell === '$'
+          ? () => drawSafe(c, b, next.loot, frontOf(L, { x, y }), time)
+          : () => drawPanel(c, b, next.power);
         items.push(b);
       } else if ('rbg'.includes(cell) && !next.taken.includes(i)) {
         items.push(spot(x + 0.5, y + 0.5, 0.18, () => drawItem(c, cell, x + 0.5, y + 0.5, time)));
@@ -655,7 +740,7 @@
     drawTiles(c, L, theme, tiles);
     for (let x = 0; x < 5; x++) wall(c, { u0: x + WT, v0: -WT, u1: x + 1 - WT, v1: WT }, theme);
     for (let y = 0; y < 3; y++) wall(c, { u0: -WT, v0: y + WT, u1: WT, v1: y + 1 - WT }, theme);
-    drawSafe(c, spot(2.5, 0.45, 0.3), false);
+    drawSafe(c, spot(2.5, 0.45, 0.34), false, 'v', time);
     const thief = right ? 0.5 : 4.5;
     const bob = Math.abs(Math.sin(time / 420)) * 0.03;
     if (!right) drawGuard(c, { dir: 'l', mode: 'idle', card: false }, 2.5, 1.5, 0, time);

@@ -4,8 +4,8 @@ import struct
 import zlib
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "icons"
-MINT, MINT_DARK, HIGHLIGHT = (29, 37, 64), (13, 18, 36), (255, 138, 71)
-SHIRT, SKIN, SHOE = (255, 138, 71), (248, 201, 160), (20, 26, 46)
+HAIR, MASK, WHITE = (74, 49, 72), (16, 19, 31), (255, 255, 255)
+SHIRT, SKIN = (255, 138, 71), (248, 201, 160)
 
 
 def circle(cx, cy, r):
@@ -21,18 +21,18 @@ def rounded(x0, y0, x1, y1, r):
     return inside
 
 
-def brim(x, y):
-    return ((x - 50) / 16) ** 2 + ((y - 36) / 18) ** 2 <= 1 and y <= 44
+def hair(x, y):
+    return circle(50, 44, 24)(x, y) and y <= 36
 
 
-# top-down: shoulders, hands, peaked cap. 100x100 design space, inside the maskable safe zone.
+# front view: shoulders and a head behind a burglar's mask. 100x100, inside the maskable safe zone.
 SHAPES = [
-    (circle(26, 52, 6), SKIN),
-    (circle(74, 52, 6), SKIN),
-    (rounded(22, 50, 78, 74, 12), SHIRT),
-    (brim, MINT_DARK),
-    (circle(50, 55, 21), MINT),
-    (circle(50, 55, 4), HIGHLIGHT),
+    (rounded(24, 60, 76, 86, 20), SHIRT),
+    (circle(50, 44, 24), SKIN),
+    (hair, HAIR),
+    (rounded(25, 36, 75, 53, 7), MASK),
+    (circle(40, 45, 3.2), WHITE),
+    (circle(60, 45, 3.2), WHITE),
 ]
 
 
