@@ -34,7 +34,7 @@
   const unlocked = (i) => i === 0 || !!progress[i - 1];
 
   /* ---------- game state ---------- */
-  let game = null; // { index, L, theme, box, state, history, anim, focus, aiming, moves, movesFor }
+  let game = null; // { index, L, theme, box, state, history, anim, aiming, moves, movesFor }
   const cam = { x: 0, y: 0, zoom: 1, follow: false, all: true };
   let particles = [];
   let queued = null;
@@ -100,7 +100,7 @@
     <li>A guard who spots you shows <b style="color:var(--coral)">!</b> and walks to where he last saw you, then goes back.</li>
     <li>Guards in eye contact alert each other.</li>
     <li>Doors open by themselves and shut behind you: nobody sees through them. A gap with no door is always open.</li>
-    <li>Drag to look around, pinch or scroll to zoom, tap a guard to see his view.</li>
+    <li>Drag to look around, pinch or scroll to zoom.</li>
     <li>A guard who loses you walks to where he last saw you, then follows the way you went.</li>
     <li>Keyboard: arrows / WASD move, Space waits, Z undoes, R restarts, F shoots.</li>
   </ul>`;
@@ -120,7 +120,7 @@
     const theme = R.themeOf(index);
     game = {
       index, L, theme, box: R.bounds(L), state: E.initialState(L),
-      history: [], anim: null, focus: null, aiming: false, moves: [], movesFor: null,
+      history: [], anim: null, aiming: false, moves: [], movesFor: null,
     };
     particles = [];
     queued = null;
@@ -457,13 +457,11 @@
 
     // 1. a ringed tile  2. a figure  3. whatever tile is under the finger
     if (legalMoves().some(([mx, my]) => mx === x && my === y)) {
-      game.focus = null;
       act(dx > 0 ? 'r' : dx < 0 ? 'l' : dy > 0 ? 'd' : 'u');
       return;
     }
     const guard = s.guards.find((g) => g.alive && ((g.x === x && g.y === y) || onFigure(w, g.x, g.y)));
-    if (guard) { game.focus = game.focus === guard.id ? null : guard.id; return; }
-    game.focus = null;
+    if (guard) return; // a tap on a guard is never read as a move or a wait
     if ((!dx && !dy) || onFigure(w, s.x, s.y)) act('wait');
     else if (Math.abs(dx) + Math.abs(dy) === 1) act(dx > 0 ? 'r' : dx < 0 ? 'l' : dy > 0 ? 'd' : 'u'); // says why not
     else if (E.cellAt(game.L, x, y) !== '#') toast('You can only move to a neighbouring tile.', 1600);
@@ -563,7 +561,6 @@
         next: game.state,
         t,
         tiles: E.visibleTiles(game.L, lightState),
-        focus: game.focus,
         moves: game.anim || game.aiming ? [] : legalMoves(),
         particles,
         time,

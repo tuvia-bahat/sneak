@@ -655,31 +655,6 @@
 
   const spot = (u, v, r, paint) => ({ u0: u - r, v0: v - r, u1: u + r, v1: v + r, paint });
 
-  /* Highlight one guard's own view and patrol route (tap a guard). */
-  function drawFocus(c, L, view, theme) {
-    const guard = view.next.guards.find((o) => o.id === view.focus && o.alive);
-    if (!guard) return;
-    const own = E.visibleTiles(L, view.next, guard.id);
-    for (let i = 0; i < own.length; i++) {
-      if (!own[i]) continue;
-      const x = i % L.w, y = Math.floor(i / L.w);
-      plate(c, x + 0.12, y + 0.12, x + 0.88, y + 0.88, 0.01, 'rgba(255,255,255,0.22)', '#fff', 1.8);
-    }
-    if (guard.route) {
-      const points = [...guard.route, guard.route[0]].map(([x, y]) => project(x + 0.5, y + 0.5));
-      c.setLineDash([2, 8]);
-      c.lineDashOffset = -view.time / 50;
-      line(c, points, '#fff', 4);
-      c.setLineDash([]);
-      for (const [x, y] of guard.route) ring(c, x + 0.5, y + 0.5, 0.01, 0.09, '#fff', theme.ink, 1.5);
-    }
-    if (guard.mode === 'alert' && guard.seen) {
-      const [x, y] = guard.seen;
-      line(c, [project(x + 0.3, y + 0.3), project(x + 0.7, y + 0.7)], CORAL, 4);
-      line(c, [project(x + 0.7, y + 0.3), project(x + 0.3, y + 0.7)], CORAL, 4);
-    }
-  }
-
   /* A tile you can move to: a soft orange wash framed by four corner marks that breathe. */
   function drawTarget(c, x, y, time) {
     const inset = 0.13 + 0.025 * Math.sin(time / 380);
@@ -693,7 +668,7 @@
     }
   }
 
-  /* view: { L, theme, prev, mid, next, t (0..1), tiles, focus, moves, particles, time } */
+  /* view: { L, theme, prev, mid, next, t (0..1), tiles, moves, particles, time } */
   function draw(c, canvas, cam, view) {
     const { L, theme, prev, mid, next, t, tiles, time } = view;
     const dpr = canvas.width / canvas.clientWidth || 1;
@@ -706,7 +681,6 @@
     drawSlab(c, L, theme);
     drawTiles(c, L, theme, tiles);
     for (const gate of gatesOf(L)) drawStep(c, gate, next.loot);
-    if (view.focus) drawFocus(c, L, view, theme);
 
     // places you can tap right now
     for (const [x, y] of view.moves) drawTarget(c, x, y, time);
