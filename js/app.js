@@ -132,7 +132,7 @@
   }
 
   function updateHud() {
-    const { state: s, index, history } = game;
+    const { state: s, index } = game;
     $('#level-stats').textContent = `Level ${index + 1} · Turn ${s.turns}`;
     const items = [];
     if (s.loot) items.push(['#ffbe3d', 'Loot']);
@@ -149,7 +149,6 @@
     }));
     $('#btn-shoot').hidden = !(s.gun && s.ammo > 0);
     $('#btn-shoot').classList.toggle('armed', game.aiming);
-    $('#btn-undo').disabled = history.length === 0;
   }
 
   /* Tiles that a tap would act on right now. */
@@ -501,18 +500,9 @@
   $('#btn-play').onclick = () => { audio.play('click'); show('levels'); };
   $('#btn-help').onclick = () => openModal('How to play', HELP, [['Got it']]);
   $('#btn-info').onclick = () => openModal(LEVELS[game.index].name, `<p>${LEVELS[game.index].hint}</p>${HELP}`, [['Back to the game']]);
-  $('#btn-undo').onclick = undo;
   $('#btn-wait').onclick = () => act('wait');
   $('#btn-restart').onclick = () => startLevel(game.index);
   $('#btn-shoot').onclick = () => setAiming(!game.aiming);
-  $('#btn-fit').onclick = () => {
-    if (!cam.all) { fitCamera(true); return; }
-    cam.zoom = Math.min(MAX_ZOOM, Math.max(CLOSE_PX / TILE_W, fitZoom() * 1.5));
-    [cam.x, cam.y] = playerPoint();
-    cam.all = false;
-    cam.follow = true;
-    clampCamera();
-  };
   const soundIcon = () => { $('#sound-icon').setAttribute('href', audio.muted ? '#i-mute' : '#i-sound'); };
   $('#btn-sound').onclick = () => { audio.toggle(); soundIcon(); audio.play('click'); };
   soundIcon();
