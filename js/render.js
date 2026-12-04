@@ -2,13 +2,18 @@
  * Flat floor, low pale walls, plain blocks for obstacles. Only what affects play is drawn.
  *
  * Grid space is (u, v, z) in tiles; the screen shows it as
- *   x = (u - v) * HX        y = (u + v) * HY - z * HZ
+ *   x = (u*COS - v*SIN) * EDGE        y = (u*SIN + v*COS) * EDGE * PITCH - z * HZ
+ * The floor is turned only a little (YAW), so a long floor plan runs down a tall screen.
  */
 (function (root) {
   'use strict';
 
-  const HX = 34;   // half width of a tile diamond
-  const HY = 30;   // half height of a tile diamond: the higher, the more from above
+  const EDGE = 46;               // length of a tile side in world units
+  const PITCH = 0.88;            // 1 would be straight from above
+  const YAW = (16 * Math.PI) / 180;
+  const COS = Math.cos(YAW), SIN = Math.sin(YAW);
+  const HX = (EDGE * (COS + SIN)) / 2;   // half the width a tile takes on screen
+  const HY = HX * PITCH;
   const HZ = 24;   // screen height of one unit of z
   const SLAB = 0.22;
   const WALL = 0.32;
@@ -39,8 +44,11 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
-  const project = (u, v, z = 0) => [(u - v) * HX, (u + v) * HY - z * HZ];
-  const unproject = (x, y) => [(x / HX + y / HY) / 2, (y / HY - x / HX) / 2];
+  const project = (u, v, z = 0) => [(u * COS - v * SIN) * EDGE, (u * SIN + v * COS) * EDGE * PITCH - z * HZ];
+  const unproject = (x, y) => {
+    const a = x / EDGE, b = y / (EDGE * PITCH);
+    return [a * COS + b * SIN, b * COS - a * SIN];
+  };
 
   /* ---------- ways in and out ----------
    * Every entrance and exit cell gets a real opening in the outer wall, with a step
@@ -135,13 +143,13 @@
   /* A circle lying on a horizontal plane. */
   function ring(c, u, v, z, r, fill, stroke, width) {
     const [x, y] = project(u, v, z);
-    ellipse(c, x, y, r * HX * 1.41, r * HY * 1.41, fill, stroke, width);
+    ellipse(c, x, y, r * EDGE, r * EDGE * PITCH, fill, stroke, width);
   }
 
   function cylinder(c, u, v, z0, z1, r, top, side, shade) {
     const [x, y0] = project(u, v, z0);
     const y1 = project(u, v, z1)[1];
-    const rx = r * HX * 1.41, ry = r * HY * 1.41;
+    const rx = r * EDGE, ry = r * EDGE * PITCH;
     const g = c.createLinearGradient(x - rx, 0, x + rx, 0);
     g.addColorStop(0, side);
     g.addColorStop(1, shade);
@@ -476,7 +484,7 @@
 
   const screenDir = (dir) => {
     const [dx, dy] = E.DIRS[dir];
-    const x = (dx - dy) * HX, y = (dx + dy) * HY;
+    const [x, y] = project(dx, dy);
     const n = Math.hypot(x, y);
     return [x / n, y / n];
   };
@@ -624,7 +632,8 @@
         const b = list[j];
         if (i === j) continue;
         // only boxes sharing screen columns can hide one another
-        if (a.u1 - a.v0 <= b.u0 - b.v1 + eps || b.u1 - b.v0 <= a.u0 - a.v1 + eps) continue;
+        if (a.u1 * COS - a.v0 * SIN <= b.u0 * COS - b.v1 * SIN + eps
+          || b.u1 * COS - b.v0 * SIN <= a.u0 * COS - a.v1 * SIN + eps) continue;
         const aFirst = a.u1 <= b.u0 + eps || a.v1 <= b.v0 + eps;
         const bFirst = b.u1 <= a.u0 + eps || b.v1 <= a.v0 + eps;
         if (aFirst && !bFirst) behind[j].push(i);
@@ -791,7 +800,8 @@
     });
     c.clearRect(0, 0, w, h);
     c.save();
-    c.translate(w / 2 - HX, h / 2 - 4 * HY + 6);
+    const [mx, my] = project(2.5, 1.5);
+    c.translate(w / 2 - mx, h / 2 - my + 6);
     drawSlab(c, L, theme);
     drawTiles(c, L, theme, tiles);
     for (let x = 0; x < 5; x++) wall(c, { u0: x + WT, v0: -WT, u1: x + 1 - WT, v1: WT }, theme);
