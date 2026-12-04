@@ -19,9 +19,9 @@
   const E = root.SNEAK.engine;
   const FONT = '"Segoe UI", Rubik, system-ui, sans-serif';
 
-  /* One quiet palette: pale slate floor, bone walls, warm light, orange for the player. */
+  /* One quiet palette: pale slate floor, navy walls, warm light, orange for the player. */
   const THEME = {
-    floor: '#9ca7c0', grout: '#6b7592', top: '#ece8df', wl: '#c9c4b8', wr: '#aaa598',
+    floor: '#9ca7c0', grout: '#6b7592', top: '#2c3557', wl: '#222a47', wr: '#171d33',   // dark walls stand out on the pale floor
     left: '#252e46', right: '#1d2539', ink: '#141a2b',
   };
   const themeOf = () => THEME;
