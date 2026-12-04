@@ -19,15 +19,15 @@
   const E = root.SNEAK.engine;
   const FONT = '"Segoe UI", Rubik, system-ui, sans-serif';
 
-  /* One quiet palette: slate floor, bone walls, warm light, orange for the player. */
+  /* One quiet palette: pale slate floor, bone walls, warm light, orange for the player. */
   const THEME = {
-    floor: '#3b4763', top: '#ece8df', wl: '#c9c4b8', wr: '#aaa598',
+    floor: '#9ca7c0', grout: '#6b7592', top: '#ece8df', wl: '#c9c4b8', wr: '#aaa598',
     left: '#252e46', right: '#1d2539', ink: '#141a2b',
   };
   const themeOf = () => THEME;
 
-  const LIT = '#f4d98c';
-  const DANGER = '#e8756b';
+  const LIT = '#d6c795';   // only a little apart from the floor: warmer and slightly lighter
+  const DANGER = '#d9938d';
   const GOLD = '#ffbe3d';
   const CORAL = '#e5453b';
   const EXIT = '#2fbf8f';
@@ -149,7 +149,7 @@
     for (let i = 0; i < L.cells.length; i++) {
       if (!L.rooms[i]) continue;
       const x = i % L.w, y = Math.floor(i / L.w);
-      plate(c, x, y, x + 1, y + 1, 0, theme.ink, theme.ink, 0.8);
+      plate(c, x, y, x + 1, y + 1, 0, theme.grout, theme.grout, 0.8);
       const fill = tiles[i] === 2 ? DANGER : tiles[i] ? LIT : theme.floor;
       plate(c, x + 0.025, y + 0.025, x + 0.975, y + 0.975, 0, fill);
     }
@@ -318,9 +318,9 @@
   /* ---------- objects ---------- */
 
   function drawExit(c, x, y, entrance, active) {
-    plate(c, x + 0.14, y + 0.14, x + 0.86, y + 0.86, 0.01, active ? '#35c08c' : null, '#35c08c', 2);
+    plate(c, x + 0.14, y + 0.14, x + 0.86, y + 0.86, 0.01, active ? '#35c08c' : null, '#14795a', 2);
     const [px, py] = project(x + 0.5, y + 0.5);
-    text(c, entrance ? 'IN' : 'EXIT', px, py, 11, active ? '#06321f' : '#7fe0bb', 700);
+    text(c, entrance ? 'IN' : 'EXIT', px, py, 11, active ? '#06321f' : '#0b5a41', 700);
   }
 
   /* The goal: a steel safe on short feet, with a combination dial and a spoked handle.
@@ -519,7 +519,8 @@
       coat: coat[0], coatShade: coat[1],
       cap: alert ? '#a5203a' : guard.card ? '#0b5f59' : '#1f1b2e',
       brim: alert ? '#7e162b' : guard.card ? '#07433f' : '#100e19',
-      skin: '#eab088', hair: '#3a2a2a', bag: false,
+      // the same light head from every side, so the dark cap and peak stand out
+      skin: '#f8c9a0', hair: '#f8c9a0', bag: false,
     });
     if (alert || guard.mode === 'return') {
       const [x, y] = project(u, v, lift);
@@ -539,7 +540,7 @@
     c.globalAlpha = 0.7;
     ellipse(c, -14, 0, 5, 11, '#25212f');
     ellipse(c, 0, 0, 15, 8, '#55506b');
-    ellipse(c, 17, 0, 8, 8, '#eab088');
+    ellipse(c, 17, 0, 8, 8, '#f8c9a0');
     ellipse(c, 25, 6, 8, 4, '#1f1b2e');
     c.restore();
   }
