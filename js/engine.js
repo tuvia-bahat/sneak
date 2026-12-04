@@ -347,9 +347,15 @@
     return type === 'K' && g.card;
   }
 
-  /* Shortest-path step. Ties: keep facing, else up, right, down, left. */
-  function nextStep(L, s, g, tx, ty) {
+  // a guard without a round, at his post: the others walk round him
+  const standing = (g) => g.alive && g.mode === 'idle' && !g.route;
+  const guardOn = (s, g, x, y) => s.guards.find((o) => o !== g && o.alive && o.x === x && o.y === y);
+
+  /* First step of a shortest way that keeps off the `avoid` tiles. Ties: a free tile,
+   * then keep facing, else up, right, down, left. */
+  function pathStep(L, s, g, tx, ty, avoid) {
     if (g.x === tx && g.y === ty) return null;
+    if (avoid.includes(ty * L.w + tx)) return undefined;
     const dist = new Int16Array(L.w * L.h).fill(-1);
     const queue = [ty * L.w + tx];
     dist[queue[0]] = 0;
@@ -363,24 +369,58 @@
         const n = ny * L.w + nx;
         // the search runs from the target outwards, so test the step back towards (ax,ay)
         const back = ORDER[(ORDER.indexOf(d) + 2) % 4];
-        if (dist[n] >= 0 || (n !== goal && cellAt(L, nx, ny) === '$') || !guardCanStep(L, s, g, nx, ny, back)) continue;
+        if (dist[n] >= 0 || avoid.includes(n) || (n !== goal && cellAt(L, nx, ny) === '$') || !guardCanStep(L, s, g, nx, ny, back)) continue;
         dist[n] = dist[at] + 1;
         queue.push(n);
       }
     }
     if (dist[goal] < 0) return undefined; // unreachable
-    const prefs = [g.dir, ...ORDER.filter((d) => d !== g.dir)];
-    for (const d of prefs) {
+    let held = null;
+    for (const d of [g.dir, ...ORDER.filter((o) => o !== g.dir)]) {
       const nx = g.x + DIRS[d][0], ny = g.y + DIRS[d][1];
       if (!inside(L, nx, ny) || dist[ny * L.w + nx] !== dist[goal] - 1) continue;
       if (!guardCanStep(L, s, g, g.x, g.y, d)) continue;
-      if (s.guards.some((o) => o !== g && o.alive && o.x === nx && o.y === ny)) continue;
-      return { d, x: nx, y: ny };
+      const step = { d, x: nx, y: ny };
+      if (!guardOn(s, g, nx, ny)) return step;
+      held = held || step;
     }
-    return null; // another guard is in the way: wait
+    return held;
   }
 
-  function moveGuard(L, s, g, step, events) {
+  /* Where a moving guard is heading right now. */
+  function heading(g) {
+    if (g.mode === 'return') return g.home;
+    if (g.mode === 'alert') return g.lead && g.x === g.seen[0] && g.y === g.seen[1] ? g.lead : g.seen;
+    const here = g.x === g.route[g.wp][0] && g.y === g.route[g.wp][1];
+    return g.route[here ? (g.wp + 1) % g.route.length : g.wp];
+  }
+
+  /* The step a guard takes towards (tx,ty): null = a colleague is in the way,
+   * undefined = no way there. Two guards coming at each other squeeze past (step.pass):
+   * giving way could go on for ever. */
+  function nextStep(L, s, g, tx, ty) {
+    // whoever stands at his post is not going to move: plan the whole way round him
+    const posts = s.guards.filter((o) => o !== g && standing(o)).map((o) => o.y * L.w + o.x);
+    let step = pathStep(L, s, g, tx, ty, posts);
+    if (step === undefined && posts.length) step = pathStep(L, s, g, tx, ty, []);
+    if (!step) return step;
+    const other = guardOn(s, g, step.x, step.y);
+    if (!other) return step;
+    if (standing(other)) return undefined; // no way round him
+    const [hx, hy] = heading(other);
+    const wants = pathStep(L, s, other, hx, hy, []);
+    return wants && wants.x === g.x && wants.y === g.y ? { ...step, pass: other } : null;
+  }
+
+  function moveGuard(L, s, g, step, events, passed) {
+    if (step.pass) {
+      // the colleague takes the tile just left; that was his move
+      const o = step.pass;
+      o.x = g.x;
+      o.y = g.y;
+      o.dir = ORDER[(ORDER.indexOf(step.d) + 2) % 4];
+      passed.add(o.id);
+    }
     // a guard with the keycard unlocks card doors
     const id = edgeId(L, g.x, g.y, step.d);
     if (!isEdgeOpen(L, s, id)) openEdge(s, id);
@@ -406,7 +446,7 @@
     if (step) g.dir = step.d;
   }
 
-  function guardTurn(L, s, g, events) {
+  function guardTurn(L, s, g, events, passed) {
     if (g.mode === 'alert') {
       if (g.fresh) { g.fresh = false; return; }
       let [tx, ty] = g.seen;
@@ -417,7 +457,7 @@
       }
       const step = nextStep(L, s, g, tx, ty);
       if (step) {
-        moveGuard(L, s, g, step, events);
+        moveGuard(L, s, g, step, events, passed);
       } else if (step === null && !(g.x === tx && g.y === ty)) {
         return; // blocked by a colleague
       } else if (!sees(L, s, g, s.x, s.y)) {
@@ -431,7 +471,7 @@
       const [hx, hy, hd] = g.home;
       const step = nextStep(L, s, g, hx, hy);
       if (step) {
-        moveGuard(L, s, g, step, events);
+        moveGuard(L, s, g, step, events, passed);
         if (g.x !== hx || g.y !== hy) return;
       } else if (g.x !== hx || g.y !== hy) {
         return;
@@ -447,14 +487,14 @@
     if (g.route) {
       if (g.x === g.route[g.wp][0] && g.y === g.route[g.wp][1]) g.wp = (g.wp + 1) % g.route.length;
       let step = nextStep(L, s, g, g.route[g.wp][0], g.route[g.wp][1]);
-      if (step === null) {
+      if (!step) {
         // a colleague is in the way: turn round and walk the route the other way
         for (let k = 0; k < g.route.length && !step; k++) {
           g.wp = (g.wp + 1) % g.route.length;
           step = nextStep(L, s, g, g.route[g.wp][0], g.route[g.wp][1]);
         }
       }
-      if (step) moveGuard(L, s, g, step, events);
+      if (step) moveGuard(L, s, g, step, events, passed);
       if (g.x === g.route[g.wp][0] && g.y === g.route[g.wp][1]) g.wp = (g.wp + 1) % g.route.length;
       lookOnward(L, s, g);
     } else if (g.spin) {
@@ -572,9 +612,10 @@
 
     detect(L, s, 'player', events);
     const mid = cloneState(s); // snapshot between the two halves, for animation
+    const passed = new Set(); // moved already, by being squeezed past
     for (const g of s.guards) {
-      if (!g.alive || s.status !== 'play') continue;
-      guardTurn(L, s, g, events);
+      if (!g.alive || s.status !== 'play' || passed.has(g.id)) continue;
+      guardTurn(L, s, g, events, passed);
     }
     if (s.status === 'play') detect(L, s, 'guards', events);
     return { state: s, events, mid };

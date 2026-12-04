@@ -3,3 +3,4 @@ tools/solver.js
 tools/design.js
 tools/verify.html
 tools/verify-worker.js
+tools/sound.js
