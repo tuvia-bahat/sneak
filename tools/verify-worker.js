@@ -25,7 +25,7 @@ function verify(i) {
   const shown = best.solved ? best : quiet;
   return {
     level: i + 1,
-    ok: !!quiet && quiet.moves <= def.par && calm <= (def.calm || 0),
+    ok: !!shown && shown.moves <= def.par,
     alarmsOnBest: best.spotted,
     best: best.solved ? best.moves : `FAIL at ${best.stage}${best.limit ? ' (limit)' : ''}`,
     par: def.par, minAlarms: calm, calm: def.calm || 0,

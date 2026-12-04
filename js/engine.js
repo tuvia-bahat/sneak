@@ -186,7 +186,8 @@
    * tall furniture and the safe fill their tile. A tile counts as seen only if the eye (the middle
    * of the guard's tile) reaches its middle AND most of it: at least 3 of 4 points
    * around the middle. So a tile that is mostly in the shadow of a corner is hidden.
-   * Nothing that blocks sight ever moves, so each answer is worked out once per level. */
+   * A tile that the look to a seen tile passes over is seen too, so a view has no holes.
+   * Nothing that blocks sight ever moves, so each view is worked out once per level. */
   const WALL_HALF = 0.02;
   const CELL_INSET = 0.08;
   const SPREAD = 0.3;
@@ -229,24 +230,39 @@
     return list;
   }
 
-  function lineClear(L, x0, y0, x1, y1) {
+  /* Everything visible from one tile, worked out once per level. */
+  function viewFrom(L, x0, y0) {
     const n = L.w * L.h;
-    if (!L.los) L.los = new Uint8Array(n * n); // 0 unknown, 1 clear, 2 hidden
-    const key = (y0 * L.w + x0) * n + (y1 * L.w + x1);
-    if (L.los[key]) return L.los[key] === 1;
+    const eye = y0 * L.w + x0;
+    if (!L.los) L.los = new Array(n);
+    if (L.los[eye]) return L.los[eye];
+    const view = new Uint8Array(n);
     const ex = x0 + 0.5, ey = y0 + 0.5;
     const reach = (px, py) => !blockers(L).some((r) => hits(ex, ey, px, py, r));
-    let seen = reach(x1 + 0.5, y1 + 0.5);
-    if (seen) {
-      let points = 0;
-      for (const dx of [-SPREAD, SPREAD]) {
-        for (const dy of [-SPREAD, SPREAD]) points += reach(x1 + 0.5 + dx, y1 + 0.5 + dy) ? 1 : 0;
+    for (let y1 = 0; y1 < L.h; y1++) {
+      for (let x1 = 0; x1 < L.w; x1++) {
+        if (!inside(L, x1, y1) || !reach(x1 + 0.5, y1 + 0.5)) continue;
+        let points = 0;
+        for (const dx of [-SPREAD, SPREAD]) {
+          for (const dy of [-SPREAD, SPREAD]) points += reach(x1 + 0.5 + dx, y1 + 0.5 + dy) ? 1 : 0;
+        }
+        if (points < 3) continue;
+        // No gaps: whatever the look to this tile passes over is seen as well
+        // (not counting a mere clip of a corner).
+        const steps = 8 * (Math.abs(x1 - x0) + Math.abs(y1 - y0));
+        for (let k = 1; k <= steps; k++) {
+          const px = ex + ((x1 - x0) * k) / steps, py = ey + ((y1 - y0) * k) / steps;
+          const fx = px % 1, fy = py % 1;
+          if (fx > 0.1 && fx < 0.9 && fy > 0.1 && fy < 0.9) view[Math.floor(py) * L.w + Math.floor(px)] = 1;
+        }
+        view[y1 * L.w + x1] = 1;
       }
-      seen = points >= 3;
     }
-    L.los[key] = seen ? 1 : 2;
-    return seen;
+    L.los[eye] = view;
+    return view;
   }
+
+  const lineClear = (L, x0, y0, x1, y1) => viewFrom(L, x0, y0)[y1 * L.w + x1] === 1;
 
   /* Is tile (tx,ty) seen by a guard at (g.x,g.y) facing dir?
    * He sees everything level with him or ahead of him that has a clear line of sight:

@@ -322,7 +322,7 @@
     const def = { ...base.def, guards: guards.map((g, i) => (spec.lock === 'K' && i === 0 ? { ...g.cfg, card: true } : g.cfg)) };
     const L = E.parseLevel(def);
     // sight lines depend only on the walls, so candidates in one maze share them
-    if (!base.los) base.los = new Uint8Array((L.w * L.h) ** 2);
+    if (!base.los) base.los = new Array(L.w * L.h);
     L.los = base.los;
     if (E.initialState(L).spotted) return count('seen at start');
     if (!flows(L)) return count('patrol blocked');

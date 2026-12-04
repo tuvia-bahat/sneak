@@ -1,45 +1,51 @@
-/* SNEAK levels: mazes of narrow corridors. Written by tools/design.js, which keeps only
- * puzzles that a careful but short-sighted player rarely solves (the first three are
- * gentler on purpose). Check any change with tools/verify.html. */
+/* SNEAK levels. 1 and 2 are drawn by hand as buildings: corridors round blocks of rooms,
+ * with guards that have to be lured. The rest are still the generated mazes and are due
+ * to be redrawn the same way. Check any change with tools/verify.html. */
 (function (root) {
   'use strict';
 
   const LEVELS = [
     {
-      name: 'First Job', par: 20,
-      hint: 'Tap a neighbouring tile to move. Reach the safe, then get back out. Mind the guard.',
+      name: 'Night Shift', par: 35,
+      hint: 'Tap a neighbouring tile to move. Being seen is not losing: draw a guard away, then slip past.',
       plan: [
-        'aaaaa',
-        'aaaaa',
-        'aaaaa',
-        'aaaaa',
-        'aaaaa',
-        'aaaaa',
+        'AAASSSBBB', // offices A and B, the safe room S between them
+        'AAASSSBBB',
+        'hhhhhhhhh', // the corridor runs round two blocks of offices
+        'hCCChDDDh',
+        'hCCChDDDh',
+        'hCCChDDDh',
+        'hhhhhhhhh',
+        '...EEE...', // the lobby
       ],
-      walls: ['h1:2', 'h2:2', 'h3:0', 'h3:2', 'h4:1-2', 'h5:1-3', 'v1:0-1', 'v1:4', 'v2:1', 'v4:1', 'v4:3'],
-      items: { E: '3,5', $: '1,4' },
+      open: ['h2:1', 'h2:4', 'h2:7', 'h6:2', 'h3:6', 'h7:4'],
+      items: { E: '4,7', $: '4,0' },
       furniture: [],
       guards: [
-        { at: [1, 3], dir: 'r', route: [[4, 0]] },
+        { at: [6, 6], dir: 'r' },
+        { at: [2, 2], dir: 'r', route: [[4, 6]] },
       ],
     },
     {
-      name: 'Behind His Back', par: 35,
-      hint: 'He does not move, and he sees nothing behind him.',
+      name: 'The Branch', par: 60,
+      hint: 'One guard never leaves his post by himself. Give him a reason to.',
       plan: [
-        'aaaaa',
-        'aaaaa',
-        'aaaaa',
-        'aaaaa',
-        'aaaaa',
-        'aaaaa',
-        'aaaaa',
+        '...VVV...', // the vault
+        '...VVV...',
+        'AAhhhhhBB',
+        'AAhCCChBB',
+        'AAhCCChBB',
+        'hhhhhhhhh',
+        '.DDDhFFF.',
+        '.DDDhFFF.',
+        '...EEE...',
       ],
-      walls: ['h2:0', 'h2:3', 'h3:1-3', 'h4:1-2', 'h5:1-2', 'h6:1', 'h6:3', 'v1:0', 'v2:1', 'v3:0', 'v4:1', 'v4:3', 'v4:5'],
-      items: { E: '0,6', $: '0,0' },
+      open: ['h2:4', 'v2:3', 'v7:3', 'h5:4', 'h6:2', 'h6:6', 'h8:4'],
+      items: { E: '4,8', $: '4,0' },
       furniture: [],
       guards: [
-        { at: [3, 3], dir: 'l' },
+        { at: [2, 3], dir: 'l' },
+        { at: [6, 2], dir: 'l', route: [[2, 2]] },
       ],
     },
     {

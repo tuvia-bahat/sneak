@@ -271,9 +271,10 @@
     const { index, state: s } = game;
     const def = LEVELS[index];
     const fast = s.turns <= def.par;
-    const calm = def.calm || 0;
-    const quiet = s.spotted <= calm;
-    const stars = 1 + fast + quiet;
+    // being seen costs nothing: luring guards is part of the game
+    const ace = def.ace || Math.round(def.par * 0.85);
+    const sharp = s.turns <= ace;
+    const stars = 1 + fast + sharp;
     const best = progress[index];
     progress[index] = {
       stars: Math.max(stars, starsOf(index)),
@@ -288,7 +289,7 @@
       <div class="checks">
         ${row(true, 'Job done')}
         ${row(fast, `Within ${def.par} turns (you took ${s.turns})`)}
-        ${row(quiet, calm ? `At most ${calm} alarm${calm > 1 ? 's' : ''} (you had ${s.spotted})` : 'Never spotted')}
+        ${row(sharp, `Within ${ace} turns`)}
       </div>`, [
       last ? ['All levels', () => show('levels')] : ['Next level', () => startLevel(index + 1)],
       ['Replay', () => startLevel(index), ''],
