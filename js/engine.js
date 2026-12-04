@@ -1,0 +1,520 @@
+/* SNEAK – game rules. Pure and deterministic: no DOM, no randomness, no clocks.
+ *
+ * One turn = the player acts, then every guard acts.
+ *
+ * A level is a floor plan:
+ *   plan       one character per tile. Each letter is a room, '.' is outside the building.
+ *              Walls appear by themselves between different rooms and around the building.
+ *   open       edges where such a wall is removed (open-plan rooms)
+ *   walls      extra walls inside a room
+ *   doors      { '+': [...], R: [...], B: [...], Z: [...], K: [...] }
+ *              + plain   R/B need a matching key   Z electric   K needs a keycard
+ *   items      { E, X, $, P, r, b, g } -> "x,y" or a list of them
+ *              entrance, emergency exits, safe, power panel, keys, pistol
+ *   furniture  "type x,y [WxH]" – blocks walking; only TALL types also block sight
+ *   guards     [{ at: [x, y], dir, path, spin, range, card }]
+ *
+ * Edges are written "v3:0-4" (vertical line on the left of column 3, rows 0..4)
+ * or "h2:1-5" (horizontal line on top of row 2, columns 1..5).
+ * Inside the engine a tile is '.', '#' (outside), 'C' (tall), 'F' (low furniture) or an item.
+ */
+(function (root) {
+  'use strict';
+
+  const DIRS = { u: [0, -1], r: [1, 0], d: [0, 1], l: [-1, 0] };
+  const ORDER = ['u', 'r', 'd', 'l']; // fixed tie-break order
+  const DEFAULT_RANGE = 4;
+  const TALL = ['closet', 'pillar', 'shelf'];
+  /* Edge ids: vertical edges first (h rows of w+1), then horizontal (h+1 rows of w). */
+  function edgeId(L, x, y, dir) {
+    if (dir === 'l' || dir === 'r') return y * (L.w + 1) + x + (dir === 'r' ? 1 : 0);
+    return L.h * (L.w + 1) + (y + (dir === 'd' ? 1 : 0)) * L.w + x;
+  }
+
+  function parseEdges(L, spec, type) {
+    const m = /^([vh])(\d+):(\d+)(?:-(\d+))?$/.exec(spec);
+    if (!m) throw new Error('Bad edge "' + spec + '" in ' + L.def.name);
+    const line = Number(m[2]), from = Number(m[3]), to = Number(m[4] ?? m[3]);
+    for (let i = from; i <= to; i++) {
+      const id = m[1] === 'v' ? edgeId(L, line, i, 'l') : edgeId(L, i, line, 'u');
+      L.edges[id] = type;
+    }
+  }
+
+  function parseFurniture(spec) {
+    const m = /^(\w+) (\d+),(\d+)(?: (\d+)x(\d+))?$/.exec(spec);
+    if (!m) throw new Error('Bad furniture "' + spec + '"');
+    return { type: m[1], x: +m[2], y: +m[3], w: +(m[4] || 1), h: +(m[5] || 1), tall: TALL.includes(m[1]) };
+  }
+
+  function parseLevel(def) {
+    const h = def.plan.length;
+    const w = Math.max(...def.plan.map((row) => row.length));
+    const rooms = [];
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const ch = def.plan[y][x] || '.';
+        rooms.push(ch === '.' || ch === ' ' ? null : ch);
+      }
+    }
+    const cells = rooms.map((r) => (r ? '.' : '#'));
+    const put = (x, y, ch) => {
+      const i = y * w + x;
+      if (x >= w || y >= h || cells[i] !== '.') throw new Error(`${def.name}: cannot place ${ch} at ${x},${y}`);
+      cells[i] = ch;
+    };
+    let start = null;
+    for (const [ch, value] of Object.entries(def.items || {})) {
+      for (const spec of [].concat(value)) {
+        const [x, y] = spec.split(',').map(Number);
+        put(x, y, ch);
+        if (ch === 'E') start = [x, y];
+      }
+    }
+    if (!start) throw new Error('Level ' + def.name + ' has no entrance');
+    const furniture = (def.furniture || []).map(parseFurniture);
+    for (const f of furniture) {
+      for (let y = f.y; y < f.y + f.h; y++) {
+        for (let x = f.x; x < f.x + f.w; x++) put(x, y, f.tall ? 'C' : 'F');
+      }
+    }
+    const guards = (def.guards || []).map((cfg, i) => makeGuard(String(i + 1), cfg.at[0], cfg.at[1], cfg));
+
+    const L = { def, w, h, cells, rooms, start, guards, furniture, edges: new Array(h * (w + 1) + (h + 1) * w).fill('') };
+    const room = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? null : rooms[y * w + x]);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x <= w; x++) if (room(x - 1, y) !== room(x, y)) L.edges[edgeId(L, x, y, 'l')] = '#';
+    }
+    for (let y = 0; y <= h; y++) {
+      for (let x = 0; x < w; x++) if (room(x, y - 1) !== room(x, y)) L.edges[edgeId(L, x, y, 'u')] = '#';
+    }
+    for (const spec of def.open || []) parseEdges(L, spec, '');
+    for (const spec of def.walls || []) parseEdges(L, spec, '#');
+    for (const [type, list] of Object.entries(def.doors || {})) for (const spec of list) parseEdges(L, spec, type);
+    return L;
+  }
+
+  function makeGuard(id, x, y, cfg) {
+    // path "r5 d3" = waypoints relative to the previous one; the start is waypoint 0.
+    const route = [];
+    if (cfg.path) {
+      let cx = x, cy = y;
+      route.push([cx, cy]);
+      for (const step of cfg.path.trim().split(/\s+/)) {
+        const [dx, dy] = DIRS[step[0]];
+        const n = Number(step.slice(1));
+        cx += dx * n;
+        cy += dy * n;
+        route.push([cx, cy]);
+      }
+    }
+    return {
+      id, x, y,
+      dir: cfg.dir || 'd',
+      range: cfg.range || DEFAULT_RANGE,
+      route: route.length > 1 ? route : null,
+      spin: cfg.spin || null,
+      card: !!cfg.card,
+      wp: route.length > 1 ? 1 : 0,
+      si: 0,
+      mode: 'idle',     // idle | alert | return
+      fresh: false,     // spotted during the player's move: freezes for one guard phase
+      seen: null,       // last tile where the player was seen
+      home: null,       // where the chase started
+      alive: true,
+    };
+  }
+
+  function initialState(level) {
+    const s = {
+      x: level.start[0], y: level.start[1], face: 'u',
+      loot: false, gun: false, ammo: 0, card: false, power: true,
+      keys: '',          // collected key letters
+      opened: [],        // cell indexes of doors that are now open
+      taken: [],         // cell indexes of picked-up items
+      drops: [],         // cell indexes of dropped keycards
+      guards: level.guards.map((g) => ({ ...g })),
+      turns: 0, spotted: 0, status: 'play', // play | won | caught
+    };
+    detect(level, s, 'guards', []);
+    return s;
+  }
+
+  function cloneState(s) {
+    return {
+      ...s,
+      opened: s.opened.slice(),
+      taken: s.taken.slice(),
+      drops: s.drops.slice(),
+      guards: s.guards.map((g) => ({ ...g })),
+    };
+  }
+
+  const inside = (L, x, y) => x >= 0 && y >= 0 && x < L.w && y < L.h;
+  const cellAt = (L, x, y) => (inside(L, x, y) ? L.cells[y * L.w + x] : '#');
+
+  /* What sits on the side `dir` of tile (x,y): '' nothing, '#' wall, or a door letter. */
+  const edgeAt = (L, x, y, dir) => L.edges[edgeId(L, x, y, dir)];
+
+  function isEdgeOpen(L, s, id) {
+    const type = L.edges[id];
+    if (type === '') return true;
+    if (type === '#') return false;
+    if (type === 'Z' && !s.power) return true;
+    return s.opened.includes(id);
+  }
+
+  const open = (L, s, x, y, dir) => isEdgeOpen(L, s, edgeId(L, x, y, dir));
+
+  function opaque(L, s, x, y) {
+    const c = cellAt(L, x, y);
+    return c === '#' || c === 'C';
+  }
+
+  // nothing and nobody can stand on these
+  const blocked = (c) => c === '#' || c === 'C' || c === 'F';
+
+  /* Symmetric grid line of sight between two tile centres. */
+  function lineClear(L, s, x0, y0, x1, y1) {
+    const nx = Math.abs(x1 - x0), ny = Math.abs(y1 - y0);
+    const sx = Math.sign(x1 - x0), sy = Math.sign(y1 - y0);
+    const h = sx > 0 ? 'r' : 'l', v = sy > 0 ? 'd' : 'u';
+    let x = x0, y = y0, ix = 0, iy = 0;
+    while (ix < nx || iy < ny) {
+      const cmp = (1 + 2 * ix) * ny - (1 + 2 * iy) * nx;
+      if (cmp === 0) {
+        // exactly through a corner: visible if either way around the corner is clear
+        const viaX = open(L, s, x, y, h) && !opaque(L, s, x + sx, y) && open(L, s, x + sx, y, v);
+        const viaY = open(L, s, x, y, v) && !opaque(L, s, x, y + sy) && open(L, s, x, y + sy, h);
+        if (!viaX && !viaY) return false;
+        x += sx; y += sy; ix++; iy++;
+      } else if (cmp < 0) {
+        if (!open(L, s, x, y, h)) return false;
+        x += sx; ix++;
+      } else {
+        if (!open(L, s, x, y, v)) return false;
+        y += sy; iy++;
+      }
+      if (x === x1 && y === y1) return true;
+      if (opaque(L, s, x, y)) return false;
+    }
+    return true;
+  }
+
+  /* Is tile (tx,ty) seen by a guard at (g.x,g.y) facing dir?
+   * The view is a 90° cone ahead plus the line to his immediate left and right. */
+  function sees(L, s, g, tx, ty, dir = g.dir) {
+    const [fx, fy] = DIRS[dir];
+    const dx = tx - g.x, dy = ty - g.y;
+    const forward = dx * fx + dy * fy;
+    const side = Math.abs(dx * fy - dy * fx);
+    if (forward < 0 || forward > g.range) return false;
+    if (forward === 0 ? side < 1 || side > g.range : side > forward) return false;
+    return lineClear(L, s, g.x, g.y, tx, ty);
+  }
+
+  function dirToward(g, tx, ty) {
+    const dx = tx - g.x, dy = ty - g.y;
+    const horizontal = dx > 0 ? 'r' : 'l';
+    const vertical = dy > 0 ? 'd' : 'u';
+    if (Math.abs(dx) > Math.abs(dy)) return horizontal;
+    if (Math.abs(dy) > Math.abs(dx)) return vertical;
+    return g.dir === horizontal || g.dir === vertical ? g.dir : horizontal;
+  }
+
+  function alertGuard(s, g, phase, events) {
+    if (g.mode === 'alert') return false;
+    if (g.mode === 'idle') g.home = [g.x, g.y, g.dir];
+    g.mode = 'alert';
+    // Spotted on the player's move: he stands with "!" this turn.
+    // Spotted on his own move: the player already gets the next move first.
+    g.fresh = phase === 'player';
+    s.spotted++;
+    events.push({ type: 'spot', id: g.id });
+    return true;
+  }
+
+  function track(s, g) {
+    g.seen = [s.x, s.y];
+    g.dir = dirToward(g, s.x, s.y);
+  }
+
+  /* Direct sightings, then the chain reaction between guards in eye contact. */
+  function detect(L, s, phase, events) {
+    const watching = new Set();
+    for (const g of s.guards) {
+      if (g.alive && sees(L, s, g, s.x, s.y)) {
+        alertGuard(s, g, phase, events);
+        track(s, g);
+        watching.add(g.id);
+      }
+    }
+    let grew = watching.size > 0;
+    while (grew) {
+      grew = false;
+      for (const b of s.guards) {
+        if (!b.alive || watching.has(b.id)) continue;
+        const noticed = s.guards.some((a) => watching.has(a.id) && sees(L, s, a, b.x, b.y));
+        if (!noticed) continue;
+        if (!ORDER.some((dir) => sees(L, s, b, s.x, s.y, dir))) continue;
+        alertGuard(s, b, phase, events);
+        track(s, b);
+        watching.add(b.id);
+        events.push({ type: 'chain', id: b.id });
+        grew = true;
+      }
+    }
+  }
+
+  /* Can this guard walk from (x,y) one tile in direction d? */
+  function guardCanStep(L, s, g, x, y, d) {
+    const nx = x + DIRS[d][0], ny = y + DIRS[d][1];
+    const c = cellAt(L, nx, ny);
+    if (blocked(c) || c === '$' || c === 'P') return false;
+    const id = edgeId(L, x, y, d);
+    if (isEdgeOpen(L, s, id)) return true;
+    const type = L.edges[id];
+    return type === '+' || (type === 'K' && g.card);
+  }
+
+  /* Shortest-path step. Ties: keep facing, else up, right, down, left. */
+  function nextStep(L, s, g, tx, ty) {
+    if (g.x === tx && g.y === ty) return null;
+    const dist = new Int16Array(L.w * L.h).fill(-1);
+    const queue = [ty * L.w + tx];
+    dist[queue[0]] = 0;
+    const goal = g.y * L.w + g.x;
+    for (let head = 0; head < queue.length && dist[goal] < 0; head++) {
+      const at = queue[head];
+      const ax = at % L.w, ay = (at - ax) / L.w;
+      for (const d of ORDER) {
+        const nx = ax + DIRS[d][0], ny = ay + DIRS[d][1];
+        if (!inside(L, nx, ny)) continue;
+        const n = ny * L.w + nx;
+        // the search runs from the target outwards, so test the step back towards (ax,ay)
+        const back = ORDER[(ORDER.indexOf(d) + 2) % 4];
+        if (dist[n] >= 0 || (n !== goal && cellAt(L, nx, ny) === '$') || !guardCanStep(L, s, g, nx, ny, back)) continue;
+        dist[n] = dist[at] + 1;
+        queue.push(n);
+      }
+    }
+    if (dist[goal] < 0) return undefined; // unreachable
+    const prefs = [g.dir, ...ORDER.filter((d) => d !== g.dir)];
+    for (const d of prefs) {
+      const nx = g.x + DIRS[d][0], ny = g.y + DIRS[d][1];
+      if (!inside(L, nx, ny) || dist[ny * L.w + nx] !== dist[goal] - 1) continue;
+      if (!guardCanStep(L, s, g, g.x, g.y, d)) continue;
+      if (s.guards.some((o) => o !== g && o.alive && o.x === nx && o.y === ny)) continue;
+      return { d, x: nx, y: ny };
+    }
+    return null; // another guard is in the way: wait
+  }
+
+  function moveGuard(L, s, g, step, events) {
+    // guards open plain doors (and card doors if they carry the card)
+    const id = edgeId(L, g.x, g.y, step.d);
+    if (!isEdgeOpen(L, s, id)) openEdge(s, id);
+    g.x = step.x;
+    g.y = step.y;
+    g.dir = step.d;
+    if (g.x === s.x && g.y === s.y) {
+      s.status = 'caught';
+      events.push({ type: 'caught', id: g.id });
+    }
+  }
+
+  function openEdge(s, id) {
+    s.opened.push(id);
+    s.opened.sort((a, b) => a - b);
+  }
+
+  function guardTurn(L, s, g, events) {
+    if (g.mode === 'alert') {
+      if (g.fresh) { g.fresh = false; return; }
+      const [tx, ty] = g.seen;
+      const step = nextStep(L, s, g, tx, ty);
+      if (step) {
+        moveGuard(L, s, g, step, events);
+      } else if (step === null && !(g.x === tx && g.y === ty)) {
+        return; // blocked by a colleague
+      } else if (!sees(L, s, g, s.x, s.y)) {
+        // reached the last known tile (or cannot reach it) and nobody is there
+        g.mode = 'return';
+        events.push({ type: 'lost', id: g.id });
+      }
+      return;
+    }
+    if (g.mode === 'return') {
+      const [hx, hy, hd] = g.home;
+      const step = nextStep(L, s, g, hx, hy);
+      if (step) {
+        moveGuard(L, s, g, step, events);
+        if (g.x !== hx || g.y !== hy) return;
+      } else if (g.x !== hx || g.y !== hy) {
+        return;
+      }
+      g.mode = 'idle';
+      g.home = null;
+      g.seen = null;
+      g.dir = g.route ? g.dir : hd;
+      return;
+    }
+    if (g.route) {
+      if (g.x === g.route[g.wp][0] && g.y === g.route[g.wp][1]) g.wp = (g.wp + 1) % g.route.length;
+      const step = nextStep(L, s, g, g.route[g.wp][0], g.route[g.wp][1]);
+      if (step) moveGuard(L, s, g, step, events);
+      if (g.x === g.route[g.wp][0] && g.y === g.route[g.wp][1]) g.wp = (g.wp + 1) % g.route.length;
+    } else if (g.spin) {
+      g.si = (g.si + 1) % g.spin.length;
+      g.dir = g.spin[g.si];
+    }
+  }
+
+  function pickUp(L, s, events) {
+    const i = s.y * L.w + s.x;
+    const drop = s.drops.indexOf(i);
+    if (drop >= 0) {
+      s.drops.splice(drop, 1);
+      s.card = true;
+      events.push({ type: 'pickup', item: 'card' });
+    }
+    const c = L.cells[i];
+    if ((c === 'r' || c === 'b' || c === 'g') && !s.taken.includes(i)) {
+      s.taken.push(i);
+      s.taken.sort((a, b) => a - b);
+      if (c === 'g') { s.gun = true; s.ammo++; events.push({ type: 'pickup', item: 'gun' }); }
+      else { s.keys = (s.keys + c).split('').sort().join(''); events.push({ type: 'pickup', item: c }); }
+    }
+  }
+
+  /* The player's half of the turn. Returns a refusal reason, or null if the turn was used. */
+  function playerAct(L, s, action, events) {
+    if (action === 'wait') return null;
+
+    if (action.startsWith('shoot-')) {
+      if (!s.gun || s.ammo < 1) return 'noammo';
+      const d = action.slice(6);
+      s.face = d;
+      s.ammo--;
+      let x = s.x, y = s.y;
+      for (;;) {
+        if (!open(L, s, x, y, d)) break;
+        x += DIRS[d][0];
+        y += DIRS[d][1];
+        if (opaque(L, s, x, y)) break;
+        const hit = s.guards.find((g) => g.alive && g.x === x && g.y === y);
+        if (hit) {
+          hit.alive = false;
+          if (hit.card) s.drops.push(y * L.w + x);
+          events.push({ type: 'kill', id: hit.id });
+          break;
+        }
+      }
+      events.push({ type: 'shot', from: [s.x, s.y], to: [x, y] });
+      return null;
+    }
+
+    const delta = DIRS[action];
+    if (!delta) return 'bad';
+    s.face = action;
+    const x = s.x + delta[0], y = s.y + delta[1];
+    const id = edgeId(L, s.x, s.y, action);
+    const type = L.edges[id];
+    if (type === '#') return 'wall';
+    const c = cellAt(L, x, y);
+    if (blocked(c)) return 'wall';
+    const shut = !isEdgeOpen(L, s, id);
+    if (shut) {
+      if (type === 'Z') return 'electric';
+      if (type === 'R' && !s.keys.includes('r')) return 'needr';
+      if (type === 'B' && !s.keys.includes('b')) return 'needb';
+      if (type === 'K' && !s.card) return 'needcard';
+    }
+    if (s.guards.some((g) => g.alive && g.x === x && g.y === y)) return 'guard';
+    // opening a door and stepping through is one move
+    if (shut && c !== '$' && c !== 'P') {
+      openEdge(s, id);
+      events.push({ type: 'door' });
+    }
+    if (c === '$' || c === 'P') {
+      if (shut) {
+        openEdge(s, id);
+        events.push({ type: 'door' });
+        return null;
+      }
+      if (c === '$') {
+        if (s.loot) return 'empty';
+        s.loot = true;
+        events.push({ type: 'loot' });
+      } else {
+        if (!s.power) return 'poweroff';
+        s.power = false;
+        events.push({ type: 'power' });
+      }
+      return null;
+    }
+    s.x = x;
+    s.y = y;
+    events.push({ type: 'step' });
+    pickUp(L, s, events);
+    return null;
+  }
+
+  /* Returns { state, events, guardsBefore } or { refused }. The input state is not changed. */
+  function takeTurn(L, prev, action) {
+    if (prev.status !== 'play') return { refused: 'over' };
+    const s = cloneState(prev);
+    const events = [];
+    const refused = playerAct(L, s, action, events);
+    if (refused) return { refused };
+    s.turns++;
+
+    const c = cellAt(L, s.x, s.y);
+    if (s.loot && (c === 'E' || c === 'X')) {
+      s.status = 'won';
+      events.push({ type: 'win' });
+      return { state: s, events, mid: cloneState(s) };
+    }
+
+    detect(L, s, 'player', events);
+    const mid = cloneState(s); // snapshot between the two halves, for animation
+    for (const g of s.guards) {
+      if (!g.alive || s.status !== 'play') continue;
+      guardTurn(L, s, g, events);
+    }
+    if (s.status === 'play') detect(L, s, 'guards', events);
+    return { state: s, events, mid };
+  }
+
+  /* Map of cell index -> 1 (watched) or 2 (watched by an alerted guard). */
+  function visibleTiles(L, s, onlyId) {
+    const out = new Uint8Array(L.w * L.h);
+    for (const g of s.guards) {
+      if (!g.alive || (onlyId && g.id !== onlyId)) continue;
+      const level = g.mode === 'alert' ? 2 : 1;
+      for (let y = g.y - g.range; y <= g.y + g.range; y++) {
+        for (let x = g.x - g.range; x <= g.x + g.range; x++) {
+          if (!inside(L, x, y) || opaque(L, s, x, y)) continue;
+          if (sees(L, s, g, x, y)) out[y * L.w + x] = Math.max(out[y * L.w + x], level);
+        }
+      }
+    }
+    return out;
+  }
+
+  function stateKey(s) {
+    let k = `${s.x},${s.y},${+s.loot}${+s.gun}${s.ammo}${+s.card}${+s.power}${s.keys}|${s.opened}|${s.taken}|${s.drops}`;
+    for (const g of s.guards) {
+      if (!g.alive) { k += ';x'; continue; }
+      k += `;${g.x},${g.y},${g.dir},${g.wp},${g.si},${g.mode[0]}${+g.fresh}`;
+      if (g.mode !== 'idle') k += `,${g.seen},${g.home}`;
+    }
+    return k;
+  }
+
+  root.SNEAK = root.SNEAK || {};
+  root.SNEAK.engine = {
+    DIRS, parseLevel, initialState, cloneState, takeTurn, visibleTiles,
+    cellAt, blocked, edgeAt, edgeId, isEdgeOpen, sees, stateKey,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

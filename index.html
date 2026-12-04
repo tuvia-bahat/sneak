@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>SNEAK</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="description" content="SNEAK – משחק חידות התגנבות">
+  <meta name="theme-color" content="#17284d">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zM17 9a4 4 0 010 6M19.5 6.5a8 8 0 010 11"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zM17 9.5l5 5M22 9.5l-5 5"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><path d="M9 9a3 3 0 114.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 18v.1"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 016 6"/></symbol>
+    <symbol id="i-restart" viewBox="0 0 24 24"><path d="M5 12a7 7 0 107-7H7M9.5 2l-3 3 3 3"/></symbol>
+    <symbol id="i-shoot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol>
+    <symbol id="i-wait" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 018 0v3"/></symbol>
+  </svg>
+
+  <main id="app">
+    <section id="home" class="screen active">
+      <div class="brand">
+        <span class="stamp">סודי ביותר</span>
+        <h1 class="logo" dir="ltr">SNEAK</h1>
+        <p class="tagline">נכנסים בשקט. יוצאים עם השלל.</p>
+        <canvas id="hero" width="680" height="480"></canvas>
+      </div>
+      <div class="stack">
+        <button class="btn primary" id="btn-play">שחק</button>
+        <button class="btn" id="btn-help">איך משחקים</button>
+        <button class="btn" id="btn-install" hidden>התקנה כאפליקציה</button>
+      </div>
+    </section>
+
+    <section id="levels" class="screen">
+      <header class="bar">
+        <button class="icon" data-go="home" aria-label="חזרה"><svg><use href="#i-back"/></svg></button>
+        <h2>תיקי מבצע</h2>
+        <div class="chip" id="total-stars" dir="ltr"></div>
+      </header>
+      <div id="map"></div>
+    </section>
+
+    <section id="game" class="screen">
+      <header class="bar">
+        <button class="icon" data-go="levels" aria-label="חזרה לרשימת השלבים"><svg><use href="#i-back"/></svg></button>
+        <div class="title"><h2 id="level-name"></h2><small id="level-stats"></small></div>
+        <button class="icon" id="btn-sound" aria-label="צליל"><svg><use id="sound-icon" href="#i-sound"/></svg></button>
+        <button class="icon" id="btn-info" aria-label="רמז"><svg><use href="#i-help"/></svg></button>
+      </header>
+      <div id="stage">
+        <canvas id="board" aria-label="לוח המשחק"></canvas>
+        <div id="inventory"></div>
+        <div id="toast" role="status"></div>
+      </div>
+      <footer class="dock">
+        <button id="btn-undo"><span><svg><use href="#i-undo"/></svg></span>בטל</button>
+        <button id="btn-wait"><span><svg><use href="#i-wait"/></svg></span>המתן</button>
+        <button id="btn-shoot" class="danger" hidden><span><svg><use href="#i-shoot"/></svg></span>ירי</button>
+        <button id="btn-fit"><span><svg><use href="#i-fit"/></svg></span>תצוגה</button>
+        <button id="btn-restart"><span><svg><use href="#i-restart"/></svg></span>מחדש</button>
+      </footer>
+    </section>
+
+    <div id="modal" hidden>
+      <div class="sheet" role="dialog" aria-modal="true">
+        <h3 id="modal-title"></h3>
+        <div id="modal-body"></div>
+        <div id="modal-buttons"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="js/engine.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

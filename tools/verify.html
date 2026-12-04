@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>SNEAK level verifier</title>
+<body style="font:14px monospace;background:#111;color:#eee;padding:16px">
+<p>Checks that every level is solvable and that its star targets are reachable. Add ?from=7 to skip ahead.</p>
+<pre id="out" style="white-space:pre-wrap"></pre>
+<script>
+  const out = document.getElementById('out');
+  const worker = new Worker('verify-worker.js?' + Date.now());
+  worker.onmessage = (e) => { out.textContent += JSON.stringify(e.data) + '\n'; };
+  worker.onerror = (e) => { out.textContent += 'ERROR ' + e.message + '\n'; };
+  worker.postMessage(Number(new URLSearchParams(location.search).get('from') || 1) - 1);
+</script>
+</body>
