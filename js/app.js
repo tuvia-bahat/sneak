@@ -13,17 +13,6 @@
   const CLOSE_PX = 60;
   const MAX_ZOOM = 2.2;
 
-  const REFUSALS = {
-    needr: 'Locked. You need the red key.',
-    needb: 'Locked. You need the blue key.',
-    needcard: 'Secured door. You need a keycard.',
-    electric: 'Electric lock. Find the power panel.',
-    guard: 'A guard is in the way.',
-    noammo: 'No bullets.',
-    empty: 'The safe is empty. You have the loot!',
-    poweroff: 'The power is already off.',
-  };
-
   /* ---------- progress ---------- */
   let progress = {};
   try { progress = JSON.parse(localStorage.getItem('sneak.progress')) || {}; } catch (e) { progress = {}; }
@@ -38,7 +27,6 @@
   const cam = { x: 0, y: 0, zoom: 1, follow: false, all: true };
   let particles = [];
   let queued = null;
-  let toastTimer = 0;
 
   /* ---------- screens ---------- */
   function show(id) {
@@ -50,23 +38,67 @@
 
   const starRow = (n) => [0, 1, 2].map((i) => (i < n ? '<b>★</b>' : '★')).join('');
 
+  /* ---------- the level trail: a climb from the way in, at the bottom, to the safe at the top ---------- */
+  const STOP = 132; // height of one step of the trail
+  const swing = (i) => Math.round(Math.sin(i * 1.15) * 86);
+
+  // a floor tile as a block, turned like the board
+  const BLOCK = `<polygon class="left" points="6,24 70,40 70,56 6,40"/>
+    <polygon class="right" points="70,40 90,14 90,30 70,56"/>
+    <polygon class="top" points="26,0 90,14 70,40 6,24"/>`;
+  const THIEF = `<svg class="thief" viewBox="0 0 40 52" aria-hidden="true">
+    <ellipse cx="20" cy="47" rx="15" ry="5" fill="rgba(0,0,0,.25)"/>
+    <path d="M6 44 Q6 22 20 22 Q34 22 34 44 Q20 52 6 44Z" fill="#f2662b"/>
+    <circle cx="20" cy="15" r="12" fill="#ffb48a"/>
+    <path d="M8 15 Q8 3 20 3 Q32 3 32 15Z" fill="#43293f"/>
+    <rect x="7.5" y="12" width="25" height="7" rx="3.5" fill="#10131f"/>
+    <circle cx="15" cy="15.5" r="2" fill="#fff"/><circle cx="25" cy="15.5" r="2" fill="#fff"/></svg>`;
+  const SAFE = `<svg viewBox="0 0 96 92" aria-hidden="true">
+    <polygon points="14,30 62,40 62,86 14,76" fill="#9aa6b8"/>
+    <polygon points="62,40 84,20 84,66 62,86" fill="#6f7b90"/>
+    <polygon points="36,10 84,20 62,40 14,30" fill="#ccd4e0"/>
+    <circle cx="36" cy="55" r="11" fill="#eef1f6" stroke="#252c3d" stroke-width="3"/>
+    <path d="M36 55 L36 47" stroke="#e5453b" stroke-width="2.5"/>
+    <path d="M52 52 L52 70" stroke="#ffc247" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="48" cy="13" r="11" fill="#ffc247" stroke="#fff" stroke-width="2"/>
+    <text x="48" y="18" text-anchor="middle" font-size="14" font-weight="800" fill="#141a2b">$</text></svg>`;
+
+  // the stretch of trail from the middle of one block down to the one below
+  const trail = (from, to, walked) => `<svg class="trail${walked ? ' walked' : ''}" viewBox="0 0 320 ${STOP}">
+    <path d="M${160 + from} 46 C${160 + from} 112 ${160 + to} 112 ${160 + to} ${46 + STOP}"/></svg>`;
+
   function buildMap() {
     const map = $('#map');
     map.textContent = '';
     let current = null;
     LEVELS.forEach((def, i) => {
       const open = unlocked(i);
-      const row = document.createElement('button');
-      row.className = 'level' + (progress[i] ? ' done' : open ? ' current' : '');
-      row.disabled = !open;
-      row.setAttribute('aria-label', `Level ${i + 1}: ${def.name}`);
-      row.innerHTML = `<span class="num">${i + 1}</span>
-        <span class="name">${def.name}</span>
-        ${open ? `<span class="rating">${starRow(starsOf(i))}</span>` : '<svg><use href="#i-lock"/></svg>'}`;
-      row.onclick = () => { audio.play('click'); startLevel(i); };
-      map.append(row);
-      if (open) current = row;
+      const done = !!progress[i];
+      const x = swing(i);
+      const stop = document.createElement('div');
+      stop.className = 'stop';
+      stop.innerHTML = `${i ? trail(x, swing(i - 1), open) : ''}
+        <button class="level ${done ? 'done' : open ? 'current' : 'locked'}" style="--x:${x}px">
+          <svg class="block" viewBox="0 0 96 58">${BLOCK}<text x="48" y="26">${i + 1}</text></svg>
+          ${open && !done ? THIEF : ''}
+        </button>
+        <div class="label ${x > 0 ? 'before' : 'after'}${open ? '' : ' locked'}" style="--x:${x}px">
+          <span class="name">${def.name}</span>
+          ${open ? `<span class="rating">${starRow(starsOf(i))}</span>` : '<svg><use href="#i-lock"/></svg>'}
+        </div>`;
+      const button = stop.querySelector('.level');
+      button.disabled = !open;
+      button.setAttribute('aria-label', `Level ${i + 1}: ${def.name}`);
+      button.onclick = () => { audio.play('click'); startLevel(i); };
+      if (open) stop.querySelector('.label').onclick = button.onclick;
+      map.prepend(stop);
+      if (open) current = stop;
     });
+    const goal = document.createElement('div');
+    goal.className = 'goal';
+    goal.style.setProperty('--x', `${swing(LEVELS.length)}px`);
+    goal.innerHTML = `${trail(swing(LEVELS.length), swing(LEVELS.length - 1), false)}${SAFE}`;
+    map.prepend(goal);
     const total = LEVELS.reduce((n, _, i) => n + starsOf(i), 0);
     $('#total-stars').textContent = `★ ${total} / ${LEVELS.length * 3}`;
     if (current) current.scrollIntoView({ block: 'center' });
@@ -93,7 +125,7 @@
   const modalOpen = () => !$('#modal').hidden;
 
   const HELP = `<ul>
-    <li>Tap a neighbouring tile to move. Tap yourself to wait.</li>
+    <li>Tap a neighbouring tile to move. Press Wait to stay where you are.</li>
     <li>Reach the safe, take the loot, leave by the entrance or an exit.</li>
     <li>Use a safe or power panel by tapping it from the next tile.</li>
     <li><b style="color:#a56a00">Lit</b> tiles are watched. A guard sees everything ahead and beside him that no wall, closed door or tall object hides.</li>
@@ -104,14 +136,6 @@
     <li>A guard who loses you walks to where he last saw you, then follows the way you went.</li>
     <li>Keyboard: arrows / WASD move, Space waits, Z undoes, R restarts, F shoots.</li>
   </ul>`;
-
-  function toast(message, ms = 3200) {
-    const el = $('#toast');
-    el.textContent = message;
-    el.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), ms);
-  }
 
   /* ---------- level flow ---------- */
   function startLevel(index) {
@@ -128,7 +152,6 @@
     updateHud();
     resizeCanvas();
     fitCamera(false);
-    toast(LEVELS[index].hint, 6000);
   }
 
   function updateHud() {
@@ -176,7 +199,6 @@
     const result = E.takeTurn(game.L, game.state, action);
     if (result.refused) {
       audio.play('blocked');
-      if (REFUSALS[result.refused]) toast(REFUSALS[result.refused]);
       updateHud();
       return;
     }
@@ -201,17 +223,13 @@
       else if (ev.type === 'pickup') {
         audio.play('pickup');
         burst(at(s.x, s.y), '#ffffff', 10);
-        if (ev.item === 'gun') toast('A pistol! Press "Shoot", then tap a direction.');
-        if (ev.item === 'card') toast('Keycard collected.');
       } else if (ev.type === 'loot') {
         audio.play('loot');
         burst(at(s.x, s.y), '#ffbe3d', 18);
         popup(at(s.x, s.y), 'LOOT', '#ffe49a');
-        toast('Got the loot! Now get out.');
       } else if (ev.type === 'power') {
         audio.play('power');
         popup(at(s.x, s.y), 'POWER OFF', '#ffe49a');
-        toast('Power off. The yellow door is unlocked.');
       } else if (ev.type === 'shot') {
         audio.play('shot');
         const [x0, y0] = ev.from, [x1, y1] = ev.to;
@@ -223,8 +241,6 @@
       } else if (ev.type === 'spot') {
         audio.play('spot');
         if (navigator.vibrate) navigator.vibrate(60);
-      } else if (ev.type === 'chain') {
-        toast('Another guard was alerted!');
       } else if (ev.type === 'lost') {
         audio.play('lost');
       } else if (ev.type === 'kill') {
@@ -311,7 +327,6 @@
   function setAiming(on) {
     if (!game || !game.state.ammo) on = false;
     game.aiming = on;
-    if (on) toast('Tap a tile in the line of fire. Press "Shoot" again to cancel.');
     updateHud();
   }
 
@@ -462,9 +477,8 @@
     }
     const guard = s.guards.find((g) => g.alive && ((g.x === x && g.y === y) || onFigure(w, g.x, g.y)));
     if (guard) return; // a tap on a guard is never read as a move or a wait
-    if ((!dx && !dy) || onFigure(w, s.x, s.y)) act('wait');
-    else if (Math.abs(dx) + Math.abs(dy) === 1) act(dx > 0 ? 'r' : dx < 0 ? 'l' : dy > 0 ? 'd' : 'u'); // says why not
-    else if (E.cellAt(game.L, x, y) !== '#') toast('You can only move to a neighbouring tile.', 1600);
+    if ((!dx && !dy) || onFigure(w, s.x, s.y)) return; // waiting is only done with the Wait button
+    if (Math.abs(dx) + Math.abs(dy) === 1) act(dx > 0 ? 'r' : dx < 0 ? 'l' : dy > 0 ? 'd' : 'u'); // says why not
   }
 
   /* ---------- keyboard and buttons ---------- */

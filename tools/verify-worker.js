@@ -3,10 +3,10 @@ importScripts('../js/engine.js', '../js/levels.js', 'solver.js');
 
 // Objectives in order, for levels with prerequisites.
 const STAGES = {
-  7: ['r', 'loot', 'win'],
-  10: ['power', 'loot', 'win'],
-  11: ['gun', 'card', 'loot', 'win'],
-  12: ['r', 'loot', 'win'],
+  9: ['r', 'loot', 'win'],
+  12: ['power', 'loot', 'win'],
+  13: ['gun', 'card', 'loot', 'win'],
+  14: ['r', 'loot', 'win'],
 };
 
 // A guard without a round stands in a corner, or has a wall beside him and turns about.

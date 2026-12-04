@@ -1,6 +1,6 @@
-/* SNEAK levels. 1-5 are drawn by hand as buildings: corridors round blocks of rooms.
+/* SNEAK levels. 1-7 are drawn by hand as buildings: corridors round blocks of rooms.
  * A guard who stands still is in a corner, or has his back to a wall and keeps turning.
- * 1-3 teach one thing each; 4 and 5 are real challenges. 6 on are generated mazes, due
+ * 1-3 teach one thing each; 4 and 5 step up gently; 6 and 7 are real challenges. 8 on are generated mazes, due
  * to be redrawn the same way. Check any change with tools/verify.html. */
 (function (root) {
   'use strict';
@@ -26,7 +26,7 @@
     },
     {
       name: 'On His Round', par: 30,
-      hint: 'He walks round the block. Tap yourself to wait, then stay behind him.',
+      hint: 'He walks round the block. Press Wait to let him pass, then stay behind him.',
       plan: [ // one guard walking round the block
         '.SSS.',
         'hhhhh',
@@ -59,6 +59,50 @@
       items: { E: '2,7', $: '2,0' },
       furniture: [],
       guards: [{ at: [4, 1], dir: 'l' }],
+    },
+    {
+      name: 'Back Office', par: 35,
+      hint: 'Two of them now: one in a corner, one on a round.',
+      plan: [ // three corridors across, offices between them
+        '.SSS.',
+        'hhhhh',
+        'hCCCh',
+        'hCCCh',
+        'hhhhh',
+        'hDDDh',
+        'hDDDh',
+        'hhhhh',
+        '.EEE.',
+      ],
+      open: ['h1:2', 'h4:2', 'h7:2', 'h8:2'],
+      items: { E: '2,8', $: '2,0' },
+      furniture: [],
+      guards: [
+        { at: [1, 2], dir: 'r' },
+        { at: [2, 4], dir: 'u', route: [[0, 1]] },
+      ],
+    },
+    {
+      name: 'Double Shift', par: 40,
+      hint: 'Wait for the round to move on before you cross.',
+      plan: [ // three corridors across, offices between them
+        '.SSS.',
+        'hhhhh',
+        'hCCCh',
+        'hCCCh',
+        'hhhhh',
+        'hDDDh',
+        'hDDDh',
+        'hhhhh',
+        '.EEE.',
+      ],
+      open: ['h1:2', 'h4:2', 'h7:2', 'h8:2'],
+      items: { E: '2,8', $: '2,0' },
+      furniture: [],
+      guards: [
+        { at: [3, 6], dir: 'u' },
+        { at: [0, 1], dir: 'r', route: [[0, 7]] },
+      ],
     },
     {
       name: 'Night Shift', par: 60,
