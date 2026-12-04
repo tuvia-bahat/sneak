@@ -28,6 +28,7 @@
   const THEME = {
     floor: '#9ca7c0', grout: '#6b7592', top: '#2c3557', wl: '#222a47', wr: '#171d33',   // dark walls stand out on the pale floor
     left: '#252e46', right: '#1d2539', ink: '#141a2b',
+    core: ['#58638a', '#454f73', '#394261'],   // the closed-off inside of the building, a step lighter than its walls
   };
   const themeOf = () => THEME;
 
@@ -226,6 +227,28 @@
     }
   }
 
+  /* Tiles with no floor that the building closes in on every side. A building has no
+   * empty wells like that, so they are drawn built over, flush with the tops of the walls. */
+  function coresOf(L) {
+    const outside = new Set();
+    // flood in from a ring of tiles around the plan; whatever it cannot reach is closed in
+    const queue = [[-1, -1]];
+    for (let k = 0; k < queue.length; k++) {
+      const [x, y] = queue[k];
+      for (const [dx, dy] of Object.values(E.DIRS)) {
+        const nx = x + dx, ny = y + dy, key = `${nx},${ny}`;
+        if (nx < -1 || ny < -1 || nx > L.w || ny > L.h || outside.has(key) || roomAt(L, nx, ny)) continue;
+        outside.add(key);
+        queue.push([nx, ny]);
+      }
+    }
+    const cores = [];
+    for (let y = 0; y < L.h; y++) {
+      for (let x = 0; x < L.w; x++) if (!roomAt(L, x, y) && !outside.has(`${x},${y}`)) cores.push([x, y]);
+    }
+    return cores;
+  }
+
   /* Scenery never changes during a turn: build its list once per level. */
   const scenery = new WeakMap();
 
@@ -258,6 +281,13 @@
     for (const key of posts) {
       const [x, y] = key.split(',').map(Number);
       list.push({ u0: x - WT, v0: y - WT, u1: x + WT, v1: y + WT, post: true });
+    }
+    const cores = coresOf(L);
+    const core = new Set(cores.map(String));
+    for (const [x, y] of cores) {
+      // stops short of the walls around it, and joins up with the masonry next to it
+      const to = (dx, dy) => (core.has(String([x + dx, y + dy])) ? 0 : WT);
+      list.push({ u0: x + to(-1, 0), v0: y + to(0, -1), u1: x + 1 - to(1, 0), v1: y + 1 - to(0, 1), core: true });
     }
     for (const f of L.furniture) {
       list.push({ u0: f.x + 0.12, v0: f.y + 0.12, u1: f.x + f.w - 0.12, v1: f.y + f.h - 0.12, furniture: f });
@@ -706,6 +736,7 @@
       if (item.edge) paint = () => drawEdge(c, L, next, item, theme, sliding.get(item.edge.id) || 0);
       else if (item.gatePost) paint = () => prism(c, item.u0, item.v0, item.u1, item.v1, 0, 0.62, '#7ff0c4', '#35c08c', '#27976d');
       else if (item.post) paint = () => wall(c, item, theme, WALL);
+      else if (item.core) paint = () => prism(c, item.u0, item.v0, item.u1, item.v1, 0, WALL, ...theme.core);
       else paint = () => drawFurniture(c, item, theme, frontOf(L, item.furniture));
       items.push({ u0: item.u0, v0: item.v0, u1: item.u1, v1: item.v1, paint });
     }
