@@ -42,6 +42,44 @@
   const project = (u, v, z = 0) => [(u - v) * HX, (u + v) * HY - z * HZ];
   const unproject = (x, y) => [(x / HX + y / HY) / 2, (y / HY - x / HX) / 2];
 
+  /* ---------- ways in and out ----------
+   * Every entrance and exit cell gets a real opening in the outer wall, with a step
+   * outside it. The side facing the viewer is preferred. */
+  const STEP = 0.74;   // how far the step sticks out of the building
+
+  function gatesOf(L) {
+    const list = [];
+    for (let i = 0; i < L.cells.length; i++) {
+      if (L.cells[i] !== 'E' && L.cells[i] !== 'X') continue;
+      const x = i % L.w, y = Math.floor(i / L.w);
+      const side = ['d', 'r', 'l', 'u'].find((d) => !roomAt(L, x + E.DIRS[d][0], y + E.DIRS[d][1]));
+      if (!side) continue;
+      const [nx, ny] = E.DIRS[side];
+      const mu = x + 0.5 + nx * 0.5, mv = y + 0.5 + ny * 0.5; // middle of the opening
+      const far = [mu + nx * STEP, mv + ny * STEP];
+      list.push({
+        x, y, side, entrance: L.cells[i] === 'E', mu, mv, nx, ny,
+        edge: E.edgeId(L, x, y, side),
+        step: {
+          u0: Math.min(mu - Math.abs(ny) * 0.42, far[0] - Math.abs(ny) * 0.42),
+          u1: Math.max(mu + Math.abs(ny) * 0.42, far[0] + Math.abs(ny) * 0.42),
+          v0: Math.min(mv - Math.abs(nx) * 0.42, far[1] - Math.abs(nx) * 0.42),
+          v1: Math.max(mv + Math.abs(nx) * 0.42, far[1] + Math.abs(nx) * 0.42),
+        },
+      });
+    }
+    return list;
+  }
+
+  /* The step outside, flush with the floor. It lights up once you carry the loot. */
+  function drawStep(c, gate, active) {
+    const { u0, v0, u1, v1 } = gate.step;
+    const colors = active ? ['#43d39c', '#27a878', '#1d8560'] : ['#2c8f6c', '#1f6c51', '#18543f'];
+    prism(c, u0, v0, u1, v1, -SLAB, 0, ...colors);
+    const [x, y] = project(gate.mu + gate.nx * STEP * 0.52, gate.mv + gate.ny * STEP * 0.52);
+    text(c, gate.entrance ? 'IN' : 'EXIT', x, y, 12, active ? '#06321f' : '#e6fff4', 800);
+  }
+
   /* Screen rectangle taken by the building, figures and slab included. */
   function bounds(L) {
     const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
@@ -52,6 +90,15 @@
       b.x1 = Math.max(b.x1, project(u + 1, v)[0]);
       b.y0 = Math.min(b.y0, project(u, v, 1.4)[1]);
       b.y1 = Math.max(b.y1, project(u + 1, v + 1, -SLAB)[1]);
+    }
+    for (const { step } of gatesOf(L)) {
+      for (const [u, v] of [[step.u0, step.v0], [step.u1, step.v0], [step.u0, step.v1], [step.u1, step.v1]]) {
+        const [x, y] = project(u, v, -SLAB);
+        b.x0 = Math.min(b.x0, x);
+        b.x1 = Math.max(b.x1, x);
+        b.y0 = Math.min(b.y0, project(u, v)[1]);
+        b.y1 = Math.max(b.y1, y);
+      }
     }
     return b;
   }
@@ -179,13 +226,26 @@
     if (list) return list;
     list = [];
     const posts = new Set();
+    const openings = new Set(gatesOf(L).map((g) => g.edge));
     for (const e of edges(L)) {
+      if (openings.has(e.id)) {
+        // no wall here, just a green post on each side of the way through
+        for (const k of [0, 1]) {
+          const u = e.alongU ? e.x + k : e.x, v = e.alongU ? e.y : e.y + k;
+          list.push({ u0: u - 0.09, v0: v - 0.09, u1: u + 0.09, v1: v + 0.09, gatePost: true });
+        }
+        continue;
+      }
       posts.add(`${e.x},${e.y}`);
       posts.add(e.alongU ? `${e.x + 1},${e.y}` : `${e.x},${e.y + 1}`);
       const box = e.alongU
         ? { u0: e.x + WT, v0: e.y - WT, u1: e.x + 1 - WT, v1: e.y + WT }
         : { u0: e.x - WT, v0: e.y + WT, u1: e.x + WT, v1: e.y + 1 - WT };
       list.push({ ...box, edge: e });
+    }
+    // a plain wall post would poke through a gate post standing on the same corner
+    for (const item of list.filter((o) => o.gatePost)) {
+      posts.delete(`${Math.round(item.u0 + 0.09)},${Math.round(item.v0 + 0.09)}`);
     }
     for (const key of posts) {
       const [x, y] = key.split(',').map(Number);
@@ -317,10 +377,9 @@
 
   /* ---------- objects ---------- */
 
-  function drawExit(c, x, y, entrance, active) {
-    plate(c, x + 0.14, y + 0.14, x + 0.86, y + 0.86, 0.01, active ? '#35c08c' : null, '#14795a', 2);
-    const [px, py] = project(x + 0.5, y + 0.5);
-    text(c, entrance ? 'IN' : 'EXIT', px, py, 11, active ? '#06321f' : '#0b5a41', 700);
+  /* The tile just inside an opening: standing here with the loot gets you out. */
+  function drawExit(c, x, y, active) {
+    plate(c, x + 0.12, y + 0.12, x + 0.88, y + 0.88, 0.01, active ? 'rgba(53,192,140,0.65)' : 'rgba(53,192,140,0.22)', '#14795a', 2);
   }
 
   /* The goal: a steel safe on short feet, with a combination dial and a spoked handle.
@@ -630,6 +689,7 @@
 
     drawSlab(c, L, theme);
     drawTiles(c, L, theme, tiles);
+    for (const gate of gatesOf(L)) drawStep(c, gate, next.loot);
     if (view.focus) drawFocus(c, L, view, theme);
 
     // places you can tap right now
@@ -638,7 +698,7 @@
     // flat things first, then everything that stands up, back to front
     for (let i = 0; i < L.cells.length; i++) {
       const cell = L.cells[i];
-      if (cell === 'E' || cell === 'X') drawExit(c, i % L.w, Math.floor(i / L.w), cell === 'E', next.loot);
+      if (cell === 'E' || cell === 'X') drawExit(c, i % L.w, Math.floor(i / L.w), next.loot);
     }
 
     // a door slides open only while somebody is passing through it
@@ -654,6 +714,7 @@
     for (const item of sceneryOf(L)) {
       let paint;
       if (item.edge) paint = () => drawEdge(c, L, next, item, theme, sliding.get(item.edge.id) || 0);
+      else if (item.gatePost) paint = () => prism(c, item.u0, item.v0, item.u1, item.v1, 0, 0.62, '#7ff0c4', '#35c08c', '#27976d');
       else if (item.post) paint = () => wall(c, item, theme, WALL);
       else paint = () => drawFurniture(c, item, theme, frontOf(L, item.furniture));
       items.push({ u0: item.u0, v0: item.v0, u1: item.u1, v1: item.v1, paint });
