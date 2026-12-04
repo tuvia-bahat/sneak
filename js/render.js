@@ -12,6 +12,8 @@
   const HZ = 24;   // screen height of one unit of z
   const SLAB = 0.22;
   const WALL = 0.32;
+  const DOOR_H = 0.74;   // doors stand taller than the walls: nobody sees through them
+  const FRAME = ['#4a3428', '#3a281f', '#2c1e17'];
   const WT = 0.05; // half thickness of a wall
 
   const E = root.SNEAK.engine;
@@ -30,7 +32,14 @@
   const GOLD = '#ffbe3d';
   const CORAL = '#e5453b';
   const EXIT = '#2fbf8f';
-  const DOOR = { '+': '#6f7a96', R: '#e4475c', B: '#3b82f6', Z: '#f0a30a', K: '#139e96' };
+  // door leaf colours: top, left face, right face
+  const DOOR = {
+    '+': ['#e0a46c', '#c5844c', '#a56a39'],
+    R: ['#ff7384', '#e4475c', '#b9293e'],
+    B: ['#6fa8ff', '#3b82f6', '#2562c4'],
+    Z: ['#ffc247', '#f0a30a', '#bd7f05'],
+    K: ['#35c9bf', '#139e96', '#0b7670'],
+  };
 
   const lerp = (a, b, t) => a + (b - a) * t;
   const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
@@ -198,23 +207,34 @@
     prism(c, b.u0, b.v0, b.u1, b.v1, 0, height, theme.top, theme.wl, theme.wr);
   }
 
-  function drawEdge(c, L, s, item, theme) {
+  /* An automatic sliding door in a frame. `slide` is 0 closed .. 1 fully open. */
+  function drawEdge(c, L, s, item, theme, slide) {
     const { edge } = item;
     if (edge.type === '#') { wall(c, item, theme); return; }
-    const color = DOOR[edge.type];
-    const { u0, v0, u1, v1 } = item;
-    const thin = 0.022;
-    const leaf = edge.alongU
-      ? [u0, edge.y - thin, u1, edge.y + thin]
-      : [edge.x - thin, v0, edge.x + thin, v1];
-    if (E.isEdgeOpen(L, s, edge.id)) {
-      // open: the leaf has sunk into the floor and leaves a coloured threshold
-      plate(c, ...leaf, 0.005, color);
-      return;
+    const [top, left, right] = DOOR[edge.type];
+    const from = edge.alongU ? item.u0 : item.v0;
+    const to = edge.alongU ? item.u1 : item.v1;
+    const across = edge.alongU ? edge.y : edge.x;
+    const block = (a, b, half, z0, z1, ...colors) => (edge.alongU
+      ? prism(c, a, across - half, b, across + half, z0, z1, ...colors)
+      : prism(c, across - half, a, across + half, b, z0, z1, ...colors));
+
+    const jamb = 0.1;
+    const middle = (from + to) / 2;
+    const width = (middle - from - jamb) * (1 - slide * 0.92);
+    block(from, from + jamb, 0.07, 0, DOOR_H, ...FRAME);
+    if (width > 0.01) {
+      block(from + jamb, from + jamb + width - 0.012, 0.035, 0, DOOR_H - 0.1, top, left, right);
+      block(to - jamb - width + 0.012, to - jamb, 0.035, 0, DOOR_H - 0.1, top, left, right);
     }
-    prism(c, ...leaf, 0, WALL * 0.82, color, color, color);
-    const [x, y] = project((leaf[0] + leaf[2]) / 2, (leaf[1] + leaf[3]) / 2, WALL * 0.42);
-    if (edge.type !== '+') badge(c, edge.type, x, y - 12, color);
+    block(to - jamb, to, 0.07, 0, DOOR_H, ...FRAME);
+    block(from, to, 0.07, DOOR_H - 0.1, DOOR_H, ...FRAME);
+
+    const locked = edge.type !== '+' && !E.isEdgeOpen(L, s, edge.id);
+    if (locked) {
+      const [x, y] = edge.alongU ? project(middle, across, DOOR_H) : project(across, middle, DOOR_H);
+      badge(c, edge.type, x, y - 11, left);
+    }
   }
 
   /* Round badge saying what a locked door needs. */
@@ -501,10 +521,19 @@
       if (cell === 'E' || cell === 'X') drawExit(c, i % L.w, Math.floor(i / L.w), cell === 'E', next.loot);
     }
 
+    // a door slides open only while somebody is passing through it
+    const sliding = new Map();
+    const pass = (a, b, k) => {
+      const dir = Object.keys(E.DIRS).find((d) => E.DIRS[d][0] === b.x - a.x && E.DIRS[d][1] === b.y - a.y);
+      if (dir && k > 0 && k < 1) sliding.set(E.edgeId(L, a.x, a.y, dir), Math.min(1, Math.sin(k * Math.PI) * 1.6));
+    };
+    pass(prev, next, Math.min(1, t * 2));
+    for (const g of next.guards) pass(prev.guards.find((o) => o.id === g.id), g, Math.max(0, t * 2 - 1));
+
     const items = [];
     for (const item of sceneryOf(L)) {
       let paint;
-      if (item.edge) paint = () => drawEdge(c, L, next, item, theme);
+      if (item.edge) paint = () => drawEdge(c, L, next, item, theme, sliding.get(item.edge.id) || 0);
       else if (item.post) paint = () => wall(c, item, theme, WALL);
       else paint = () => drawFurniture(c, item, theme);
       items.push({ u0: item.u0, v0: item.v0, u1: item.u1, v1: item.v1, paint });

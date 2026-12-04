@@ -20,7 +20,8 @@
         '..cccc',
         '..cccc',
       ],
-      doors: { '+': ['h3:1', 'h6:4'] },
+      open: ['h6:4'],
+      doors: { '+': ['h3:1'] },
       items: { E: '5,7', $: '0,0' },
       furniture: ['bed 2,0 2x1', 'table 1,4 2x1', 'sofa 5,3 1x2', 'plant 2,7'],
     },
@@ -38,7 +39,8 @@
         'ccccc..',
         'ccccc..',
       ],
-      doors: { '+': ['h3:6', 'h6:4'] },
+      open: ['h6:4'],
+      doors: { '+': ['h3:6'] },
       items: { E: '0,8', $: '6,0' },
       furniture: ['desk 3,0 2x1', 'sofa 4,4 2x1', 'bed 0,6 2x1'],
       guards: [{ at: [3, 4], dir: 'l' }],
@@ -76,7 +78,8 @@
         '..ccc..',
         '..ccc..',
       ],
-      doors: { '+': ['h2:4', 'h7:2'] },
+      open: ['h2:4'],
+      doors: { '+': ['h7:2'] },
       items: { E: '3,8', $: '3,0' },
       furniture: ['closet 1,3', 'closet 5,3', 'closet 1,5', 'closet 5,5', 'closet 5,6', 'closet 3,5'],
       guards: [
@@ -127,7 +130,7 @@
     },
     {
       name: 'The Red Key', par: 75,
-      hint: 'A coloured door needs a key of the same colour. A closed door hides you.',
+      hint: 'A coloured door needs a key of the same colour. Nobody sees through a door.',
       plan: [
         'aaaabbbb',
         'aaaabbbb',
@@ -141,7 +144,8 @@
         'dddeeee.',
         'dddeeee.',
       ],
-      doors: { '+': ['h4:1', 'h4:6', 'h7:5'], R: ['h7:1'] },
+      open: ['h4:6'],
+      doors: { '+': ['h4:1', 'h7:5'], R: ['h7:1'] },
       items: { E: '0,0', r: '7,0', $: '0,10', X: '6,10' },
       furniture: ['table 1,1 2x1', 'bed 4,0 2x1', 'closet 3,5', 'sofa 3,9 2x1', 'pillar 0,2', 'pillar 3,6'],
       guards: [
@@ -172,7 +176,7 @@
       ],
     },
     {
-      name: 'Emergency Exit', par: 50, calm: 1,
+      name: 'Emergency Exit', par: 50, calm: 2,
       hint: 'You need not leave the way you came. Look for green exits.',
       plan: [
         'aaaaabbb',
@@ -205,7 +209,8 @@
         'dddbbfff',
         'ddd..fff',
       ],
-      doors: { '+': ['v3:1', 'v5:1', 'v5:5'], Z: ['v3:5'] },
+      open: ['v3:1'],
+      doors: { '+': ['v5:1', 'v5:5'], Z: ['v3:5'] },
       items: { E: '0,0', P: '7,0', $: '0,7', X: '7,7' },
       furniture: ['sofa 0,2 2x1', 'desk 5,2 2x1', 'table 6,5', 'pillar 2,0', 'pillar 4,5', 'closet 2,7'],
       guards: [
@@ -228,7 +233,8 @@
         'dddeeeee',
         'dddeeeee',
       ],
-      doors: { '+': ['v4:1', 'h3:2', 'h3:6', 'h7:5'], K: ['v3:8'] },
+      open: ['h3:2'],
+      doors: { '+': ['v4:1', 'h3:6', 'h7:5'], K: ['v3:8'] },
       items: { E: '0,0', g: '7,0', $: '0,9', X: '7,9' },
       furniture: ['closet 3,4', 'closet 3,5', 'desk 5,0 2x1', 'sofa 4,9 2x1'],
       guards: [
@@ -255,8 +261,8 @@
         '.......vvvv...',
         '.......vvvv...',
       ],
-      open: ['h4:7', 'h7:5-7', 'v7:7-9', 'h10:7-10', 'v11:7', 'v11:9'],
-      doors: { '+': ['h2:7', 'v9:3', 'v8:4', 'v3:5', 'h7:3', 'v3:9'], R: ['v8:2'] },
+      open: ['v8:4', 'h7:3', 'h4:7', 'h7:5-7', 'v7:7-9', 'h10:7-10', 'v11:7', 'v11:9'],
+      doors: { '+': ['h2:7', 'v9:3', 'v3:5', 'v3:9'], R: ['v8:2'] },
       items: { E: '5,4', r: '0,5', $: '10,0', X: ['6,0', '10,13', '1,9'] },
       furniture: [
         'washer 6,1', 'bed 8,0 2x1', 'desk 9,2 2x1', 'bath 10,3',

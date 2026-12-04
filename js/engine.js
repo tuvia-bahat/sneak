@@ -9,6 +9,8 @@
  *   walls      extra walls inside a room
  *   doors      { '+': [...], R: [...], B: [...], Z: [...], K: [...] }
  *              + plain   R/B need a matching key   Z electric   K needs a keycard
+ *              Doors are automatic: they open to let someone through and close behind,
+ *              so nobody ever sees through one. An edge with no wall is an open passage.
  *   items      { E, X, $, P, r, b, g } -> "x,y" or a list of them
  *              entrance, emergency exits, safe, power panel, keys, pistol
  *   furniture  "type x,y [WxH]" – blocks walking; only TALL types also block sight
@@ -154,15 +156,17 @@
   /* What sits on the side `dir` of tile (x,y): '' nothing, '#' wall, or a door letter. */
   const edgeAt = (L, x, y, dir) => L.edges[edgeId(L, x, y, dir)];
 
+  /* Can this edge be walked through without a key? s.opened lists unlocked doors. */
   function isEdgeOpen(L, s, id) {
     const type = L.edges[id];
-    if (type === '') return true;
+    if (type === '' || type === '+') return true;
     if (type === '#') return false;
     if (type === 'Z' && !s.power) return true;
     return s.opened.includes(id);
   }
 
-  const open = (L, s, x, y, dir) => isEdgeOpen(L, s, edgeId(L, x, y, dir));
+  // only a passage with neither wall nor door lets sight (and bullets) through
+  const clear = (L, x, y, dir) => L.edges[edgeId(L, x, y, dir)] === '';
 
   function opaque(L, s, x, y) {
     const c = cellAt(L, x, y);
@@ -182,15 +186,15 @@
       const cmp = (1 + 2 * ix) * ny - (1 + 2 * iy) * nx;
       if (cmp === 0) {
         // exactly through a corner: visible if either way around the corner is clear
-        const viaX = open(L, s, x, y, h) && !opaque(L, s, x + sx, y) && open(L, s, x + sx, y, v);
-        const viaY = open(L, s, x, y, v) && !opaque(L, s, x, y + sy) && open(L, s, x, y + sy, h);
+        const viaX = clear(L, x, y, h) && !opaque(L, s, x + sx, y) && clear(L, x + sx, y, v);
+        const viaY = clear(L, x, y, v) && !opaque(L, s, x, y + sy) && clear(L, x, y + sy, h);
         if (!viaX && !viaY) return false;
         x += sx; y += sy; ix++; iy++;
       } else if (cmp < 0) {
-        if (!open(L, s, x, y, h)) return false;
+        if (!clear(L, x, y, h)) return false;
         x += sx; ix++;
       } else {
-        if (!open(L, s, x, y, v)) return false;
+        if (!clear(L, x, y, v)) return false;
         y += sy; iy++;
       }
       if (x === x1 && y === y1) return true;
@@ -271,7 +275,7 @@
     const id = edgeId(L, x, y, d);
     if (isEdgeOpen(L, s, id)) return true;
     const type = L.edges[id];
-    return type === '+' || (type === 'K' && g.card);
+    return type === 'K' && g.card;
   }
 
   /* Shortest-path step. Ties: keep facing, else up, right, down, left. */
@@ -308,7 +312,7 @@
   }
 
   function moveGuard(L, s, g, step, events) {
-    // guards open plain doors (and card doors if they carry the card)
+    // a guard with the keycard unlocks card doors
     const id = edgeId(L, g.x, g.y, step.d);
     if (!isEdgeOpen(L, s, id)) openEdge(s, id);
     g.x = step.x;
@@ -395,7 +399,7 @@
       s.ammo--;
       let x = s.x, y = s.y;
       for (;;) {
-        if (!open(L, s, x, y, d)) break;
+        if (!clear(L, x, y, d)) break;
         x += DIRS[d][0];
         y += DIRS[d][1];
         if (opaque(L, s, x, y)) break;
@@ -428,10 +432,11 @@
       if (type === 'K' && !s.card) return 'needcard';
     }
     if (s.guards.some((g) => g.alive && g.x === x && g.y === y)) return 'guard';
-    // opening a door and stepping through is one move
-    if (shut && c !== '$' && c !== 'P') {
-      openEdge(s, id);
-      events.push({ type: 'door' });
+    // unlocking a door and stepping through is one move
+    const door = type !== '';
+    if (c !== '$' && c !== 'P') {
+      if (shut) openEdge(s, id);
+      if (door) events.push({ type: 'door' });
     }
     if (c === '$' || c === 'P') {
       if (shut) {

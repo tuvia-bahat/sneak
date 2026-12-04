@@ -99,6 +99,7 @@
     <li><b style="color:#a56a00">Lit</b> tiles are watched. A guard sees everything ahead and beside him that no wall, closed door or tall object hides.</li>
     <li>A guard who spots you shows <b style="color:var(--coral)">!</b> and walks to where he last saw you, then goes back.</li>
     <li>Guards in eye contact alert each other.</li>
+    <li>Doors open by themselves and shut behind you: nobody sees through them. A gap with no door is always open.</li>
     <li>Drag to look around, pinch or scroll to zoom, tap a guard to see his view.</li>
     <li>Keyboard: arrows / WASD move, Space waits, Z undoes, R restarts, F shoots.</li>
   </ul>`;
@@ -210,7 +211,7 @@
       } else if (ev.type === 'power') {
         audio.play('power');
         popup(at(s.x, s.y), 'POWER OFF', '#ffe49a');
-        toast('Power off. The yellow door is open.');
+        toast('Power off. The yellow door is unlocked.');
       } else if (ev.type === 'shot') {
         audio.play('shot');
         const [x0, y0] = ev.from, [x1, y1] = ev.to;
@@ -286,7 +287,7 @@
       <div class="checks">
         ${row(true, 'Job done')}
         ${row(fast, `Within ${def.par} turns (you took ${s.turns})`)}
-        ${row(quiet, calm ? `At most ${calm} alarm (you had ${s.spotted})` : 'Never spotted')}
+        ${row(quiet, calm ? `At most ${calm} alarm${calm > 1 ? 's' : ''} (you had ${s.spotted})` : 'Never spotted')}
       </div>`, [
       last ? ['All levels', () => show('levels')] : ['Next level', () => startLevel(index + 1)],
       ['Replay', () => startLevel(index), ''],
