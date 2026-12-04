@@ -8,8 +8,8 @@
 
   const LEVELS = [
     {
-      name: 'עבודה ראשונה', par: 30,
-      hint: 'געו במשבצת סמוכה כדי לזוז. הגיעו לכספת, ואז צאו מכל יציאה.',
+      name: 'First Job', par: 30,
+      hint: 'Tap a neighbouring tile to move. Reach the safe, then leave by any exit.',
       plan: [
         'aaaa..',
         'aaaa..',
@@ -25,8 +25,8 @@
       furniture: ['bed 2,0 2x1', 'table 1,4 2x1', 'sofa 5,3 1x2', 'plant 2,7'],
     },
     {
-      name: 'מאחורי הגב', par: 30,
-      hint: 'שומר רואה רק לכיוון שאליו הוא מסתכל. המשבצות המוארות הן מה שהוא רואה.',
+      name: 'Behind His Back', par: 30,
+      hint: 'A guard sees only where he looks. Lit tiles are what he sees.',
       plan: [
         '..aaaaa',
         '..aaaaa',
@@ -44,8 +44,8 @@
       guards: [{ at: [3, 4], dir: 'l' }],
     },
     {
-      name: 'סבב לילה', par: 30, calm: 1,
-      hint: 'לשומר יש מסלול קבוע. געו בעצמכם כדי להמתין. געו בשומר כדי לראות את מסלולו.',
+      name: 'Night Round', par: 30, calm: 1,
+      hint: 'He walks a fixed route. Tap yourself to wait. Tap him to see the route.',
       plan: [
         '..aaa..',
         '..aaa..',
@@ -63,8 +63,8 @@
       guards: [{ at: [0, 3], dir: 'r', path: 'r6' }],
     },
     {
-      name: 'סחרחורת', par: 40, calm: 1,
-      hint: 'השומר הזה מסתובב במקום, רבע סיבוב כל שני תורות. ארונות מסתירים.',
+      name: 'Spinner', par: 40, calm: 1,
+      hint: 'This guard turns in place, a quarter every two turns. Cabinets hide you.',
       plan: [
         '..aaa..',
         '..aaa..',
@@ -82,8 +82,8 @@
       guards: [{ at: [3, 4], dir: 'u', spin: ['u', 'u', 'r', 'r', 'd', 'd', 'l', 'l'], range: 2 }],
     },
     {
-      name: 'פיתיון', par: 45, calm: 1,
-      hint: 'שומר שראה אתכם הולך עד המקום האחרון שבו ראה אתכם, ואז חוזר. משכו אותו משם!',
+      name: 'Bait', par: 45, calm: 1,
+      hint: 'A guard walks to where he last saw you, then returns. Lure him away!',
       plan: [
         'aaa..',
         'aaa..',
@@ -99,8 +99,8 @@
       guards: [{ at: [1, 2], dir: 'd' }],
     },
     {
-      name: 'אולם העמודים', par: 35, calm: 1,
-      hint: 'עמודים חוסמים את קו הראייה.',
+      name: 'Pillar Hall', par: 35, calm: 1,
+      hint: 'Pillars block his line of sight.',
       plan: [
         '..aaa..',
         '..aaa..',
@@ -124,8 +124,8 @@
       guards: [{ at: [0, 4], dir: 'r', path: 'r6' }, { at: [6, 6], dir: 'l', path: 'l6' }],
     },
     {
-      name: 'המפתח האדום', par: 75,
-      hint: 'דלת צבעונית נפתחת רק עם מפתח באותו צבע. דלת סגורה מסתירה אתכם.',
+      name: 'The Red Key', par: 75,
+      hint: 'A coloured door needs a key of the same colour. A closed door hides you.',
       plan: [
         'aaaabbbb',
         'aaaabbbb',
@@ -148,8 +148,8 @@
       ],
     },
     {
-      name: 'קשר עין', par: 40, calm: 1,
-      hint: 'שומר שמבחין בכם מזעיק שומרים אחרים שבשדה הראייה שלו.',
+      name: 'Eye Contact', par: 40, calm: 1,
+      hint: 'A guard who spots you alerts guards he can see.',
       plan: [
         '..aaa..',
         '.aaaaa.',
@@ -170,8 +170,8 @@
       ],
     },
     {
-      name: 'יציאת חירום', par: 50, calm: 1,
-      hint: 'לא חייבים לצאת מאיפה שנכנסתם. חפשו יציאות חירום ירוקות.',
+      name: 'Emergency Exit', par: 50, calm: 1,
+      hint: 'You need not leave the way you came. Look for green exits.',
       plan: [
         'aaaaabbb',
         'aaaaabbb',
@@ -191,8 +191,8 @@
       guards: [{ at: [3, 4], dir: 'd', path: 'd3' }, { at: [6, 1], dir: 'd', path: 'd2' }],
     },
     {
-      name: 'ניתוק חשמל', par: 65,
-      hint: 'לוח החשמל מבטל את הנעילה של הדלת הצהובה, גם אם היא בחדר אחר.',
+      name: 'Blackout', par: 65,
+      hint: 'The power panel unlocks the yellow door, even from another room.',
       plan: [
         'aaabbccc',
         'aaabbccc',
@@ -212,8 +212,8 @@
       ],
     },
     {
-      name: 'כרטיס גישה', par: 70, calm: 1,
-      hint: 'לאחד השומרים יש כרטיס. מצאו אקדח, ירו בו בקו ישר, ואספו את הכרטיס.',
+      name: 'Keycard', par: 70, calm: 1,
+      hint: 'One guard carries a card. Find the pistol, shoot him in a straight line, take it.',
       plan: [
         'aaaabbbb',
         'aaaabbbb',
@@ -235,8 +235,8 @@
       ],
     },
     {
-      name: 'הבית', par: 55,
-      hint: 'בית שלם. צבטו כדי להתקרב ולהתרחק, גררו כדי להסתכל מסביב, ותכננו מילוט.',
+      name: 'The House', par: 55,
+      hint: 'A whole house. Pinch to zoom, drag to look around, and plan your escape.',
       plan: [
         '......llsss...',
         '......llsss...',
@@ -263,10 +263,6 @@
         'counter 5,9 2x1', 'counter 6,7 1x2', 'table 8,8 2x1',
         'desk 13,8 1x2', 'sofa 8,11 2x1', 'sofa 10,11 1x2', 'table 8,12',
       ],
-      labels: {
-        l: 'כביסה', s: 'ביטחון', w: 'רחצה', h: 'מבואה', r: 'שינה', y: 'כניסה',
-        m: 'הורים', k: 'מטבח', d: 'אוכל', o: 'עבודה', v: 'מגורים', b: 'אמבטיה',
-      },
       guards: [
         { at: [7, 12], dir: 'd', spin: ['d', 'd', 'l', 'l'], range: 3 },
         { at: [9, 7], dir: 'r', path: 'r2', range: 2 },

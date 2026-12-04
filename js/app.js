@@ -14,14 +14,14 @@
   const MAX_ZOOM = 2.2;
 
   const REFUSALS = {
-    needr: 'הדלת נעולה. צריך מפתח אדום.',
-    needb: 'הדלת נעולה. צריך מפתח כחול.',
-    needcard: 'דלת מאובטחת. צריך כרטיס גישה.',
-    electric: 'נעילה חשמלית. חפשו את לוח החשמל.',
-    guard: 'שומר חוסם את הדרך.',
-    noammo: 'אין כדורים.',
-    empty: 'הכספת ריקה. השלל כבר אצלכם!',
-    poweroff: 'החשמל כבר מנותק.',
+    needr: 'Locked. You need the red key.',
+    needb: 'Locked. You need the blue key.',
+    needcard: 'Secured door. You need a keycard.',
+    electric: 'Electric lock. Find the power panel.',
+    guard: 'A guard is in the way.',
+    noammo: 'No bullets.',
+    empty: 'The safe is empty. You have the loot!',
+    poweroff: 'The power is already off.',
   };
 
   /* ---------- progress ---------- */
@@ -50,37 +50,26 @@
 
   const starRow = (n) => [0, 1, 2].map((i) => (i < n ? '<b>★</b>' : '★')).join('');
 
-  /* Case files pinned up the board, tied with red string: job 1 is at the bottom. */
   function buildMap() {
     const map = $('#map');
     map.textContent = '';
-    const shift = (i) => (i % 2 ? 62 : -62);
     let current = null;
     LEVELS.forEach((def, i) => {
       const open = unlocked(i);
-      const done = !!progress[i];
-      const stop = document.createElement('div');
-      stop.className = 'stop';
-      const string = i
-        ? `<svg class="string"><path d="M${150 + shift(i)} 14 Q150 112 ${150 + shift(i - 1)} 144"/></svg>`
-        : '';
-      stop.innerHTML = `${string}<button class="file${done ? ' done' : open ? ' current' : ''}"
-          style="--x:${shift(i)}px;--tilt:${((i * 37) % 7) - 3}deg">
-          <span class="num" dir="ltr">№ ${String(i + 1).padStart(2, '0')}</span>
-          <span class="name">${open ? def.name : '<svg><use href="#i-lock"/></svg>'}</span>
-          <span class="rating">${starRow(starsOf(i))}</span>
-          ${done ? '<span class="mark">בוצע</span>' : ''}
-        </button>`;
-      const file = stop.querySelector('.file');
-      file.disabled = !open;
-      file.setAttribute('aria-label', `שלב ${i + 1}: ${def.name}`);
-      file.onclick = () => { audio.play('click'); startLevel(i); };
-      map.prepend(stop);
-      if (open) current = stop;
+      const row = document.createElement('button');
+      row.className = 'level' + (progress[i] ? ' done' : open ? ' current' : '');
+      row.disabled = !open;
+      row.setAttribute('aria-label', `Level ${i + 1}: ${def.name}`);
+      row.innerHTML = `<span class="num">${i + 1}</span>
+        <span class="name">${def.name}</span>
+        ${open ? `<span class="rating">${starRow(starsOf(i))}</span>` : '<svg><use href="#i-lock"/></svg>'}`;
+      row.onclick = () => { audio.play('click'); startLevel(i); };
+      map.append(row);
+      if (open) current = row;
     });
     const total = LEVELS.reduce((n, _, i) => n + starsOf(i), 0);
     $('#total-stars').textContent = `★ ${total} / ${LEVELS.length * 3}`;
-    if (current) map.scrollTop = current.offsetTop - map.offsetTop - map.clientHeight / 2 + 70;
+    if (current) current.scrollIntoView({ block: 'center' });
   }
 
   /* ---------- dialog ---------- */
@@ -104,13 +93,13 @@
   const modalOpen = () => !$('#modal').hidden;
 
   const HELP = `<ul>
-    <li>נוגעים במשבצת סמוכה כדי לזוז. נוגעים בעצמכם כדי להמתין.</li>
-    <li>מגיעים לכספת, לוקחים את השלל ויוצאים דרך הכניסה או יציאת חירום.</li>
-    <li>כספת ולוח חשמל מפעילים בנגיעה בהם ממשבצת צמודה.</li>
-    <li>משבצות <b style="color:#a56a00">מוארות</b> נצפות. שומר רואה קדימה, וגם את השורה שמימינו ומשמאלו.</li>
-    <li>שומר שמבחין בכם מקבל <b style="color:var(--coral)">!</b> ורודף עד המקום האחרון שבו ראה אתכם. אם לא מצא, חוזר.</li>
-    <li>שומרים שבקשר עין מזעיקים זה את זה.</li>
-    <li>גוררים כדי להסתכל מסביב, צובטים לזום, ונוגעים בשומר כדי לראות את מה שהוא רואה.</li>
+    <li>Tap a neighbouring tile to move. Tap yourself to wait.</li>
+    <li>Reach the safe, take the loot, leave by the entrance or an exit.</li>
+    <li>Use a safe or power panel by tapping it from the next tile.</li>
+    <li><b style="color:#a56a00">Lit</b> tiles are watched. Guards see ahead, and along the row to their left and right.</li>
+    <li>A guard who spots you shows <b style="color:var(--coral)">!</b> and walks to where he last saw you, then goes back.</li>
+    <li>Guards in eye contact alert each other.</li>
+    <li>Drag to look around, pinch to zoom, tap a guard to see his view.</li>
   </ul>`;
 
   function toast(message, ms = 3200) {
@@ -141,13 +130,13 @@
 
   function updateHud() {
     const { state: s, index, history } = game;
-    $('#level-stats').textContent = `שלב ${index + 1} · תור ${s.turns} מתוך ${LEVELS[index].par}`;
+    $('#level-stats').textContent = `Level ${index + 1} · Turn ${s.turns} / ${LEVELS[index].par}`;
     const items = [];
-    if (s.loot) items.push(['#ffbe3d', 'השלל אצלכם']);
-    if (s.keys.includes('r')) items.push(['#ef5468', 'מפתח אדום']);
-    if (s.keys.includes('b')) items.push(['#3b82f6', 'מפתח כחול']);
-    if (s.card) items.push(['#139e96', 'כרטיס גישה']);
-    if (s.gun) items.push(['#141a2e', `כדורים: ${s.ammo}`]);
+    if (s.loot) items.push(['#ffbe3d', 'Loot']);
+    if (s.keys.includes('r')) items.push(['#ef5468', 'Red key']);
+    if (s.keys.includes('b')) items.push(['#3b82f6', 'Blue key']);
+    if (s.card) items.push(['#139e96', 'Keycard']);
+    if (s.gun) items.push(['#141a2e', `Bullets: ${s.ammo}`]);
     $('#inventory').replaceChildren(...items.map(([color, label]) => {
       const chip = document.createElement('span');
       const dot = document.createElement('i');
@@ -210,17 +199,17 @@
       else if (ev.type === 'pickup') {
         audio.play('pickup');
         burst(at(s.x, s.y), '#ffffff', 10);
-        if (ev.item === 'gun') toast('אקדח! לחצו על "ירי" וגעו בכיוון.');
-        if (ev.item === 'card') toast('כרטיס גישה בידיכם.');
+        if (ev.item === 'gun') toast('A pistol! Press "Shoot", then tap a direction.');
+        if (ev.item === 'card') toast('Keycard collected.');
       } else if (ev.type === 'loot') {
         audio.play('loot');
         burst(at(s.x, s.y), '#ffbe3d', 18);
         popup(at(s.x, s.y), 'LOOT', '#ffe49a');
-        toast('השלל אצלכם! עכשיו לצאת.');
+        toast('Got the loot! Now get out.');
       } else if (ev.type === 'power') {
         audio.play('power');
         popup(at(s.x, s.y), 'POWER OFF', '#ffe49a');
-        toast('החשמל נותק. הדלת הצהובה פתוחה.');
+        toast('Power off. The yellow door is open.');
       } else if (ev.type === 'shot') {
         audio.play('shot');
         const [x0, y0] = ev.from, [x1, y1] = ev.to;
@@ -233,7 +222,7 @@
         audio.play('spot');
         if (navigator.vibrate) navigator.vibrate(60);
       } else if (ev.type === 'chain') {
-        toast('שומר נוסף הוזעק!');
+        toast('Another guard was alerted!');
       } else if (ev.type === 'lost') {
         audio.play('lost');
       } else if (ev.type === 'kill') {
@@ -261,9 +250,9 @@
     if (s.status === 'caught') {
       queued = null;
       audio.play('caught');
-      openModal('נתפסתם', '<p>השומר השיג אתכם.</p>', [
-        ['צעד אחורה', undo],
-        ['מחדש', () => startLevel(game.index), ''],
+      openModal('Caught', '<p>The guard got you.</p>', [
+        ['Step back', undo],
+        ['Restart', () => startLevel(game.index), ''],
       ]);
       return;
     }
@@ -291,16 +280,16 @@
     audio.play('win');
     const last = index === LEVELS.length - 1;
     const row = (ok, label) => `<div class="check${ok ? '' : ' no'}">${label}</div>`;
-    openModal(last ? 'כל השלבים הושלמו' : 'יצאתם עם השלל', `
+    openModal(last ? 'All jobs done' : 'Clean getaway', `
       <div class="stars">${starRow(stars)}</div>
       <div class="checks">
-        ${row(true, 'המשימה הושלמה')}
-        ${row(fast, `עד ${def.par} תורות (עשיתם ${s.turns})`)}
-        ${row(quiet, calm ? `לכל היותר ${calm} אזעקות (היו ${s.spotted})` : 'בלי שאף שומר הבחין בכם')}
+        ${row(true, 'Job done')}
+        ${row(fast, `Within ${def.par} turns (you took ${s.turns})`)}
+        ${row(quiet, calm ? `At most ${calm} alarm (you had ${s.spotted})` : 'Never spotted')}
       </div>`, [
-      last ? ['לכל השלבים', () => show('levels')] : ['לשלב הבא', () => startLevel(index + 1)],
-      ['שוב', () => startLevel(index), ''],
-      ...(last ? [] : [['לכל השלבים', () => show('levels'), '']]),
+      last ? ['All levels', () => show('levels')] : ['Next level', () => startLevel(index + 1)],
+      ['Replay', () => startLevel(index), ''],
+      ...(last ? [] : [['All levels', () => show('levels'), '']]),
     ]);
   }
 
@@ -319,7 +308,7 @@
   function setAiming(on) {
     if (!game || !game.state.ammo) on = false;
     game.aiming = on;
-    if (on) toast('געו במשבצת בכיוון הירי. לביטול: שוב על "ירי".');
+    if (on) toast('Tap a tile in the line of fire. Press "Shoot" again to cancel.');
     updateHud();
   }
 
@@ -474,7 +463,7 @@
     game.focus = null;
     if ((!dx && !dy) || onFigure(w, s.x, s.y)) act('wait');
     else if (Math.abs(dx) + Math.abs(dy) === 1) act(dx > 0 ? 'r' : dx < 0 ? 'l' : dy > 0 ? 'd' : 'u'); // says why not
-    else if (E.cellAt(game.L, x, y) !== '#') toast('אפשר לזוז רק למשבצת סמוכה.', 1600);
+    else if (E.cellAt(game.L, x, y) !== '#') toast('You can only move to a neighbouring tile.', 1600);
   }
 
   /* ---------- keyboard and buttons ---------- */
@@ -506,8 +495,8 @@
 
   document.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { audio.play('click'); show(b.dataset.go); }; });
   $('#btn-play').onclick = () => { audio.play('click'); show('levels'); };
-  $('#btn-help').onclick = () => openModal('איך משחקים?', HELP, [['הבנתי']]);
-  $('#btn-info').onclick = () => openModal(LEVELS[game.index].name, `<p>${LEVELS[game.index].hint}</p>${HELP}`, [['חזרה למשחק']]);
+  $('#btn-help').onclick = () => openModal('How to play', HELP, [['Got it']]);
+  $('#btn-info').onclick = () => openModal(LEVELS[game.index].name, `<p>${LEVELS[game.index].hint}</p>${HELP}`, [['Back to the game']]);
   $('#btn-undo').onclick = undo;
   $('#btn-wait').onclick = () => act('wait');
   $('#btn-restart').onclick = () => startLevel(game.index);
@@ -550,7 +539,7 @@
       installPrompt = null;
       installButton.hidden = true;
     } else {
-      openModal('התקנה באייפון', '<p>ב-Safari: לחצו על כפתור השיתוף ואז "הוסף למסך הבית".</p>', [['הבנתי']]);
+      openModal('Install on iPhone', '<p>In Safari, tap Share, then "Add to Home Screen".</p>', [['Got it']]);
     }
   };
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {

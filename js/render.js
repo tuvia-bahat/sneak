@@ -1,6 +1,5 @@
-/* SNEAK – canvas renderer: the heist planning table.
- * The building is a card model standing on a night-blue drawing sheet; walls are
- * white card with an ink line, guards carry torches and light up what they watch.
+/* SNEAK – canvas renderer: a minimal isometric model.
+ * Flat floor, low pale walls, plain blocks for obstacles. Only what affects play is drawn.
  *
  * Grid space is (u, v, z) in tiles; the screen shows it as
  *   x = (u - v) * HX        y = (u + v) * HY - z * HZ
@@ -11,28 +10,27 @@
   const HX = 34;   // half width of a tile diamond
   const HY = 30;   // half height of a tile diamond: the higher, the more from above
   const HZ = 24;   // screen height of one unit of z
-  const SLAB = 0.28;
-  const WALL = 0.4;
-  const WT = 0.07; // half thickness of a wall
+  const SLAB = 0.22;
+  const WALL = 0.32;
+  const WT = 0.05; // half thickness of a wall
 
   const E = root.SNEAK.engine;
   const FONT = '"Segoe UI", Rubik, system-ui, sans-serif';
-  const MONO = '"Courier Prime", "Courier New", monospace';
 
-  /* One look for the whole game: night, card, ink. */
+  /* One quiet palette: slate floor, bone walls, warm light, orange for the player. */
   const THEME = {
-    floor: '#48587f', floor2: '#435279', top: '#f6f0e1', wl: '#cfc4aa', wr: '#a99d84',
-    left: '#b98f5e', right: '#8f6b43', ink: '#141a2e',
+    floor: '#3b4763', top: '#ece8df', wl: '#c9c4b8', wr: '#aaa598',
+    left: '#252e46', right: '#1d2539', ink: '#141a2b',
+    low: ['#7d89a6', '#66718d', '#545e78'], tall: ['#a9b2c9', '#808aa4', '#68718a'],
   };
   const themeOf = () => THEME;
 
-  const LIT = '#f7dc86';
-  const LIT2 = '#f2d377';
-  const DANGER = '#f07a6a';
+  const LIT = '#f4d98c';
+  const DANGER = '#e8756b';
   const GOLD = '#ffbe3d';
   const CORAL = '#e5453b';
   const EXIT = '#2fbf8f';
-  const DOOR = { '+': '#8d6a55', R: '#e4475c', B: '#3b82f6', Z: '#f0a30a', K: '#139e96' };
+  const DOOR = { '+': '#6f7a96', R: '#e4475c', B: '#3b82f6', Z: '#f0a30a', K: '#139e96' };
 
   const lerp = (a, b, t) => a + (b - a) * t;
   const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
@@ -129,57 +127,16 @@
 
   const roomAt = (L, x, y) => (x < 0 || y < 0 || x >= L.w || y >= L.h ? null : L.rooms[y * L.w + x]);
 
-  const CHALK = 'rgba(205,225,255,';
-
-  /* The drawing sheet: a drafting grid and dimension lines around the building. */
-  function drawSheet(c, L) {
-    const pad = 9;
-    for (let u = -pad; u <= L.w + pad; u++) line(c, [project(u, -pad, -SLAB), project(u, L.h + pad, -SLAB)], CHALK + '0.10)', 1);
-    for (let v = -pad; v <= L.h + pad; v++) line(c, [project(-pad, v, -SLAB), project(L.w + pad, v, -SLAB)], CHALK + '0.10)', 1);
-
-    const dimension = (a, b, tick, label) => {
-      const A = project(a[0], a[1], -SLAB), B = project(b[0], b[1], -SLAB);
-      line(c, [A, B], CHALK + '0.55)', 1);
-      for (const p of [a, b]) {
-        line(c, [project(p[0] - tick[0], p[1] - tick[1], -SLAB), project(p[0] + tick[0], p[1] + tick[1], -SLAB)], CHALK + '0.55)', 1);
-      }
-      c.direction = 'ltr'; // the page is right-to-left; measurements are not
-      c.font = `700 11px ${MONO}`;
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillStyle = CHALK + '0.75)';
-      c.fillText(label, (A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + 12);
-      c.direction = 'inherit';
-    };
-    dimension([0, L.h + 0.7], [L.w, L.h + 0.7], [0, 0.2], `${(L.w * 1.2).toFixed(1)} m`);
-    dimension([L.w + 0.7, 0], [L.w + 0.7, L.h], [0.2, 0], `${(L.h * 1.2).toFixed(1)} m`);
-  }
-
   function drawSlab(c, L, theme) {
-    // the model casts a shadow on the sheet
-    c.beginPath();
-    for (let i = 0; i < L.rooms.length; i++) {
-      if (!L.rooms[i]) continue;
-      const u = i % L.w, v = Math.floor(i / L.w);
-      const z = -SLAB;
-      const pts = [project(u + 0.25, v, z), project(u + 1.28, v, z), project(u + 1.28, v + 1.03, z), project(u + 0.25, v + 1.03, z)];
-      pts.forEach((p, k) => (k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
-      c.closePath();
-    }
-    c.fillStyle = 'rgba(5,9,25,0.35)';
-    c.fill();
-
-    // cut edges of the cardboard baseboard
-    const face = (a, b, color) => {
-      poly(c, [project(a[0], a[1]), project(b[0], b[1]), project(b[0], b[1], -SLAB), project(a[0], a[1], -SLAB)], color, color);
-      line(c, [project(a[0], a[1], -SLAB / 2), project(b[0], b[1], -SLAB / 2)], 'rgba(40,24,8,0.35)', 1);
-      line(c, [project(a[0], a[1], -SLAB), project(b[0], b[1], -SLAB)], theme.ink, 1.4);
-    };
     for (let y = 0; y < L.h; y++) {
       for (let x = 0; x < L.w; x++) {
         if (!roomAt(L, x, y)) continue;
-        if (!roomAt(L, x, y + 1)) face([x, y + 1], [x + 1, y + 1], theme.left);
-        if (!roomAt(L, x + 1, y)) face([x + 1, y], [x + 1, y + 1], theme.right);
+        if (!roomAt(L, x, y + 1)) {
+          poly(c, [project(x, y + 1), project(x + 1, y + 1), project(x + 1, y + 1, -SLAB), project(x, y + 1, -SLAB)], theme.left, theme.left);
+        }
+        if (!roomAt(L, x + 1, y)) {
+          poly(c, [project(x + 1, y), project(x + 1, y + 1), project(x + 1, y + 1, -SLAB), project(x + 1, y, -SLAB)], theme.right, theme.right);
+        }
       }
     }
   }
@@ -188,10 +145,9 @@
     for (let i = 0; i < L.cells.length; i++) {
       if (!L.rooms[i]) continue;
       const x = i % L.w, y = Math.floor(i / L.w);
-      const odd = (x + y) % 2;
-      const base = tiles[i] === 2 ? DANGER : tiles[i] ? (odd ? LIT2 : LIT) : odd ? theme.floor2 : theme.floor;
-      plate(c, x, y, x + 1, y + 1, 0, base, base, 0.8);
-      plate(c, x + 0.03, y + 0.03, x + 0.97, y + 0.97, 0, null, tiles[i] ? 'rgba(110,70,10,0.28)' : CHALK + '0.17)', 1);
+      plate(c, x, y, x + 1, y + 1, 0, theme.ink, theme.ink, 0.8);
+      const fill = tiles[i] === 2 ? DANGER : tiles[i] ? LIT : theme.floor;
+      plate(c, x + 0.025, y + 0.025, x + 0.975, y + 0.975, 0, fill);
     }
   }
 
@@ -240,11 +196,6 @@
 
   function wall(c, b, theme, height = WALL) {
     prism(c, b.u0, b.v0, b.u1, b.v1, 0, height, theme.top, theme.wl, theme.wr);
-    const du = b.u1 - b.u0, dv = b.v1 - b.v0;
-    const cu = (b.u0 + b.u1) / 2, cv = (b.v0 + b.v1) / 2;
-    if (du > dv * 2) line(c, [project(b.u0, cv, height), project(b.u1, cv, height)], theme.ink, 2.6);
-    else if (dv > du * 2) line(c, [project(cu, b.v0, height), project(cu, b.v1, height)], theme.ink, 2.6);
-    else plate(c, b.u0 + 0.03, b.v0 + 0.03, b.u1 - 0.03, b.v1 - 0.03, height, theme.ink);
   }
 
   function drawEdge(c, L, s, item, theme) {
@@ -261,10 +212,9 @@
       plate(c, ...leaf, 0.005, color);
       return;
     }
-    prism(c, ...leaf, 0, WALL * 0.82, color, color, 'rgba(40,20,40,0.55)');
+    prism(c, ...leaf, 0, WALL * 0.82, color, color, color);
     const [x, y] = project((leaf[0] + leaf[2]) / 2, (leaf[1] + leaf[3]) / 2, WALL * 0.42);
-    if (edge.type === '+') ellipse(c, x, y, 2.4, 2.4, '#ffe3b0');
-    else badge(c, edge.type, x, y - 12, color);
+    if (edge.type !== '+') badge(c, edge.type, x, y - 12, color);
   }
 
   /* Round badge saying what a locked door needs. */
@@ -288,128 +238,34 @@
 
   /* ---------- furniture: small sculpted blocks ---------- */
 
-  const CREAM = ['#ece4d0', '#cdc1a6', '#a89c82'];
-  const WOOD = ['#c9a06a', '#a97f4d', '#85623a'];
-
   function drawFurniture(c, item, theme) {
     const f = item.furniture;
     const { u0, v0, u1, v1 } = item;
-    const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
-    const alongU = f.w >= f.h;
-    const accent = [theme.top, theme.wl, theme.wr];
-    const fabric = ['#8f9fc4', '#6f7fa6', '#566488'];
-    switch (f.type) {
-      case 'bed':
-        prism(c, u0, v0, u1, v1, 0, 0.18, ...CREAM);
-        if (alongU) {
-          prism(c, u0 + 0.04, v0 + 0.04, u1 - 0.42, v1 - 0.04, 0.18, 0.26, ...fabric);
-          prism(c, u1 - 0.34, v0 + 0.1, u1 - 0.06, v1 - 0.1, 0.18, 0.28, '#ffffff', '#e8e2ee', '#d2c9dc');
-        } else {
-          prism(c, u0 + 0.1, v0 + 0.06, u1 - 0.1, v0 + 0.34, 0.18, 0.28, '#ffffff', '#e8e2ee', '#d2c9dc');
-          prism(c, u0 + 0.04, v0 + 0.42, u1 - 0.04, v1 - 0.04, 0.18, 0.26, ...fabric);
-        }
-        break;
-      case 'sofa':
-        if (alongU) {
-          prism(c, u0, v0, u1, v0 + 0.22, 0, 0.46, ...fabric);
-          prism(c, u0, v0 + 0.22, u1, v1, 0, 0.22, ...fabric);
-          plate(c, u0 + 0.08, v0 + 0.3, u1 - 0.08, v1 - 0.08, 0.221, '#a3b2d4', 'rgba(255,255,255,0.6)', 1);
-        } else {
-          prism(c, u0, v0, u0 + 0.22, v1, 0, 0.46, ...fabric);
-          prism(c, u0 + 0.22, v0, u1, v1, 0, 0.22, ...fabric);
-          plate(c, u0 + 0.3, v0 + 0.08, u1 - 0.08, v1 - 0.08, 0.221, '#a3b2d4', 'rgba(255,255,255,0.6)', 1);
-        }
-        break;
-      case 'table':
-        cylinder(c, cu, cv, 0, 0.27, 0.07, WOOD[1], WOOD[1], WOOD[2]);
-        if (f.w === 1 && f.h === 1) cylinder(c, cu, cv, 0.27, 0.34, 0.33, ...WOOD);
-        else prism(c, u0 + 0.03, v0 + 0.08, u1 - 0.03, v1 - 0.08, 0.27, 0.34, ...WOOD);
-        break;
-      case 'desk':
-        prism(c, u0, v0 + 0.06, u1, v1 - 0.06, 0, 0.3, ...WOOD);
-        prism(c, cu - 0.17, cv - 0.06, cu + 0.17, cv, 0.3, 0.56, theme.ink, '#9fc4ff', theme.ink);
-        break;
-      case 'bath':
-        prism(c, u0, v0, u1, v1, 0, 0.25, '#ffffff', '#e7eef2', '#cbd8de');
-        plate(c, u0 + 0.1, v0 + 0.1, u1 - 0.1, v1 - 0.1, 0.251, '#8fd6e8');
-        break;
-      case 'toilet':
-        prism(c, u0 + 0.18, v0 + 0.06, u1 - 0.18, v0 + 0.26, 0, 0.42, '#ffffff', '#e7eef2', '#cbd8de');
-        cylinder(c, cu, cv + 0.1, 0, 0.2, 0.19, '#ffffff', '#e7eef2', '#cbd8de');
-        ring(c, cu, cv + 0.1, 0.205, 0.11, '#8fd6e8');
-        break;
-      case 'washer':
-        prism(c, u0 + 0.05, v0 + 0.05, u1 - 0.05, v1 - 0.05, 0, 0.5, '#ffffff', '#e7eef2', '#cbd8de');
-        ring(c, cu, cv, 0.501, 0.22, '#8fd6e8', '#9fb3bd', 2);
-        break;
-      case 'counter':
-        prism(c, u0, v0, u1, v1, 0, 0.36, '#5d5668', CREAM[1], CREAM[2]);
-        for (let i = 0; i < Math.max(f.w, f.h); i++) {
-          ring(c, alongU ? f.x + i + 0.5 : cu, alongU ? cv : f.y + i + 0.5, 0.361, 0.14, null, '#d9d2e3', 1.5);
-        }
-        break;
-      case 'plant': {
-        cylinder(c, cu, cv, 0, 0.2, 0.17, '#5a4632', '#b98f5e', '#8f6b43');
-        const [x, y] = project(cu, cv, 0.34);
-        for (const [dx, dy, r, color] of [[-7, 0, 9, '#3f7d5c'], [8, -2, 9, '#356b50'], [0, -9, 11, '#55a075'], [1, 2, 8, '#478b66']]) {
-          ellipse(c, x + dx, y + dy, r, r, color, theme.ink, 1);
-        }
-        break;
-      }
-      case 'pillar':
-        prism(c, cu - 0.29, cv - 0.29, cu + 0.29, cv + 0.29, 0, 0.1, ...accent);
-        cylinder(c, cu, cv, 0.1, 0.92, 0.19, theme.top, theme.wl, theme.wr);
-        prism(c, cu - 0.29, cv - 0.29, cu + 0.29, cv + 0.29, 0.92, 1.04, ...accent);
-        break;
-      default: // closet, shelf: tall, blocks sight
-        prism(c, u0 - 0.03, v0 - 0.03, u1 + 0.03, v1 + 0.03, 0, 0.9, '#a97f4d', '#7c5a37', '#5d422a');
-        line(c, [project(cu, v1 + 0.03, 0.82), project(cu, v1 + 0.03, 0.08)], 'rgba(255,255,255,0.4)', 1.2);
-        ellipse(c, ...project(cu - 0.12, v1 + 0.03, 0.46), 2, 2, GOLD);
-        ellipse(c, ...project(cu + 0.12, v1 + 0.03, 0.46), 2, 2, GOLD);
-    }
+    if (f.type === 'pillar') prism(c, u0 + 0.12, v0 + 0.12, u1 - 0.12, v1 - 0.12, 0, 0.8, ...theme.tall);
+    else if (f.tall) prism(c, u0, v0, u1, v1, 0, 0.7, ...theme.tall);
+    else prism(c, u0 + 0.04, v0 + 0.04, u1 - 0.04, v1 - 0.04, 0, 0.2, ...theme.low);
   }
 
   /* ---------- objects ---------- */
 
-  function drawExit(c, x, y, entrance, active, time) {
-    const pulse = 0.5 + 0.5 * Math.sin(time / 280);
-    const color = active ? '#35d39a' : '#6fe0b6';
-    plate(c, x + 0.08, y + 0.08, x + 0.92, y + 0.92, 0.01, active ? `rgba(53,211,154,${0.75 + pulse * 0.25})` : 'rgba(53,211,154,0.18)');
-    c.setLineDash([6, 4]);
-    plate(c, x + 0.08, y + 0.08, x + 0.92, y + 0.92, 0.012, null, color, 2);
-    c.setLineDash([]);
+  function drawExit(c, x, y, entrance, active) {
+    plate(c, x + 0.14, y + 0.14, x + 0.86, y + 0.86, 0.01, active ? '#35c08c' : null, '#35c08c', 2);
     const [px, py] = project(x + 0.5, y + 0.5);
-    c.font = `700 12px ${MONO}`;
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillStyle = active ? '#06351f' : '#b9ffe0';
-    c.fillText(entrance ? 'IN' : 'EXIT', px, py);
+    text(c, entrance ? 'IN' : 'EXIT', px, py, 11, active ? '#06321f' : '#7fe0bb', 700);
   }
 
-  function drawSafe(c, b, opened, time, theme) {
+  /* The goal: a gold block, dull once emptied. */
+  function drawSafe(c, b, opened) {
     const { u0, v0, u1, v1 } = b;
-    const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
-    if (!opened) ring(c, cu, cv, 0.01, 0.46 + 0.04 * Math.sin(time / 320), 'rgba(255,190,61,0.4)');
-    prism(c, u0, v0, u1, v1, 0, 0.55, '#6d6788', '#4c4668', '#35304c');
-    const [x, y] = project(cu, v1, 0.29);
-    if (opened) {
-      poly(c, [project(u0 + 0.1, v1, 0.46), project(u1 - 0.1, v1, 0.46), project(u1 - 0.1, v1, 0.1), project(u0 + 0.1, v1, 0.1)], '#1b1830');
-      return;
-    }
-    ellipse(c, x, y, 7.5, 8.5, GOLD, '#fff2c9', 1.5);
-    ellipse(c, x, y, 2.4, 2.8, '#4c4668');
-    // a spark so that the goal catches the eye
-    const [sx, sy] = project(cu, cv, 0.95 + 0.07 * Math.sin(time / 330));
-    poly(c, [[sx, sy - 9], [sx + 5, sy], [sx, sy + 9], [sx - 5, sy]], GOLD, '#fff', 1.5);
+    const colors = opened ? ['#6b7491', '#545c76', '#444b62'] : [GOLD, '#e0a02a', '#bd841c'];
+    prism(c, u0, v0, u1, v1, 0, 0.55, ...colors);
+    ellipse(c, ...project((u0 + u1) / 2, v1, 0.28), 4.5, 5, '#141a2b');
   }
 
   function drawPanel(c, b, powered) {
     const { u0, v0, u1, v1 } = b;
-    prism(c, u0 + 0.06, v0 + 0.12, u1 - 0.06, v1 - 0.12, 0, 0.62, '#f2f4f8', '#cfd5e2', '#a7aec0');
-    const [x, y] = project((u0 + u1) / 2, v1 - 0.12, 0.34);
-    line(c, [[x + 2, y - 10], [x - 4, y + 1], [x + 3, y - 1], [x - 2, y + 11]], powered ? '#f0a30a' : '#8f96a8', 2.8);
-    const [lx, ly] = project((u0 + u1) / 2, (v0 + v1) / 2, 0.72);
-    ellipse(c, lx, ly, 4, 4, powered ? CORAL : EXIT, '#fff', 1.5);
+    prism(c, u0 + 0.08, v0 + 0.14, u1 - 0.08, v1 - 0.14, 0, 0.55, '#d5d9e4', '#aab1c2', '#8b93a8');
+    ellipse(c, ...project((u0 + u1) / 2, (v0 + v1) / 2, 0.56), 5, 4, powered ? '#f0a30a' : '#35c08c');
   }
 
   /* Pickups float over their tile, with a shadow. */
@@ -526,32 +382,16 @@
     });
   }
 
-  function torch(c, u, v, dir, lift) {
-    const [dx, dy] = E.DIRS[dir];
-    const at = (ahead, across, z) => project(u + dx * ahead - dy * across, v + dy * ahead + dx * across, lift + z);
-    const hand = at(0.2, 0.2, 0.4), tip = at(0.38, 0.2, 0.4);
-    const g = c.createLinearGradient(...tip, ...at(1.05, 0.2, 0.1));
-    g.addColorStop(0, 'rgba(255,240,170,0.8)');
-    g.addColorStop(1, 'rgba(255,240,170,0)');
-    poly(c, [tip, at(1.05, -0.1, 0.05), at(1.05, 0.5, 0.05)], g);
-    line(c, [hand, tip], '#d9dde8', 4.5);
-    ellipse(c, tip[0], tip[1], 2.6, 2.6, '#fff6bf');
-  }
-
   function drawGuard(c, guard, u, v, lift, time) {
     const alert = guard.mode === 'alert';
     const coat = alert ? ['#f0645a', '#a8261f'] : guard.card ? ['#2fb8ae', '#0f766f'] : ['#2b3350', '#11162a'];
-    // the torch is behind the body when he faces away from us
-    const away = screenDir(guard.dir)[1] < 0;
-    if (away) torch(c, u, v, guard.dir, lift);
     figure(c, u, v, guard.dir, lift, {
-      baseTop: '#f6f0e1', base: '#e4dcc6', baseShade: '#a99d84', pointer: alert ? CORAL : GOLD,
+      baseTop: '#ece8df', base: '#c9c4b8', baseShade: '#aaa598', pointer: alert ? CORAL : GOLD,
       coat: coat[0], coatShade: coat[1],
       cap: alert ? '#a5203a' : guard.card ? '#0b5f59' : '#1f1b2e',
       brim: alert ? '#7e162b' : guard.card ? '#07433f' : '#100e19',
       button: GOLD, skin: '#eab088', hair: '#3a2a2a', bag: false,
     });
-    if (!away) torch(c, u, v, guard.dir, lift);
     if (alert || guard.mode === 'return') {
       const [x, y] = project(u, v, lift);
       const by = y - 62 + Math.sin(time / 200) * 2;
@@ -610,22 +450,6 @@
 
   const spot = (u, v, r, paint) => ({ u0: u - r, v0: v - r, u1: u + r, v1: v + r, paint });
 
-  function drawLabels(c, L, theme) {
-    const names = L.def.labels;
-    if (!names) return;
-    for (const [room, name] of Object.entries(names)) {
-      const own = [];
-      for (let i = 0; i < L.rooms.length; i++) if (L.rooms[i] === room) own.push([i % L.w, Math.floor(i / L.w), i]);
-      if (!own.length) continue;
-      const mx = own.reduce((n, o) => n + o[0], 0) / own.length;
-      const my = own.reduce((n, o) => n + o[1], 0) / own.length;
-      const free = own.filter((o) => L.cells[o[2]] === '.');
-      const [x, y] = (free.length ? free : own).sort((a, b) => Math.hypot(a[0] - mx, a[1] - my) - Math.hypot(b[0] - mx, b[1] - my))[0];
-      const own1 = project(x + 0.5, y + 0.5);
-      text(c, name, own1[0], own1[1], 12, '#ffffff', 600);
-    }
-  }
-
   /* Highlight one guard's own view and patrol route (tap a guard). */
   function drawFocus(c, L, view, theme) {
     const guard = view.next.guards.find((o) => o.id === view.focus && o.alive);
@@ -661,10 +485,8 @@
       dpr * (canvas.clientWidth / 2 - cam.x * cam.zoom),
       dpr * (canvas.clientHeight / 2 - cam.y * cam.zoom));
 
-    drawSheet(c, L);
     drawSlab(c, L, theme);
     drawTiles(c, L, theme, tiles);
-    drawLabels(c, L, theme);
     if (view.focus) drawFocus(c, L, view, theme);
 
     // places you can tap right now
@@ -676,7 +498,7 @@
     // flat things first, then everything that stands up, back to front
     for (let i = 0; i < L.cells.length; i++) {
       const cell = L.cells[i];
-      if (cell === 'E' || cell === 'X') drawExit(c, i % L.w, Math.floor(i / L.w), cell === 'E', next.loot, time);
+      if (cell === 'E' || cell === 'X') drawExit(c, i % L.w, Math.floor(i / L.w), cell === 'E', next.loot);
     }
 
     const items = [];
@@ -692,7 +514,7 @@
       const cell = L.cells[i], x = i % L.w, y = Math.floor(i / L.w);
       if (cell === '$' || cell === 'P') {
         const b = spot(x + 0.5, y + 0.5, 0.33);
-        b.paint = cell === '$' ? () => drawSafe(c, b, next.loot, time, theme) : () => drawPanel(c, b, next.power);
+        b.paint = cell === '$' ? () => drawSafe(c, b, next.loot) : () => drawPanel(c, b, next.power);
         items.push(b);
       } else if ('rbg'.includes(cell) && !next.taken.includes(i)) {
         items.push(spot(x + 0.5, y + 0.5, 0.18, () => drawItem(c, cell, x + 0.5, y + 0.5, time)));
@@ -755,7 +577,7 @@
     drawTiles(c, L, theme, tiles);
     for (let x = 0; x < 5; x++) wall(c, { u0: x + WT, v0: -WT, u1: x + 1 - WT, v1: WT }, theme);
     for (let y = 0; y < 3; y++) wall(c, { u0: -WT, v0: y + WT, u1: WT, v1: y + 1 - WT }, theme);
-    drawSafe(c, spot(2.5, 0.45, 0.3), false, time, theme);
+    drawSafe(c, spot(2.5, 0.45, 0.3), false);
     const thief = right ? 0.5 : 4.5;
     const bob = Math.abs(Math.sin(time / 420)) * 0.03;
     if (!right) drawGuard(c, { dir: 'l', mode: 'idle', card: false }, 2.5, 1.5, 0, time);

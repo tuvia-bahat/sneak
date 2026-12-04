@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="he" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8">
   <title>SNEAK</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="description" content="SNEAK – משחק חידות התגנבות">
-  <meta name="theme-color" content="#17284d">
+  <meta name="description" content="SNEAK – a stealth puzzle game">
+  <meta name="theme-color" content="#1a2033">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -17,7 +17,7 @@
 <body>
 
   <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
-    <symbol id="i-back" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
     <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zM17 9a4 4 0 010 6M19.5 6.5a8 8 0 010 11"/></symbol>
     <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zM17 9.5l5 5M22 9.5l-5 5"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24"><path d="M9 9a3 3 0 114.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 18v.1"/></symbol>
@@ -32,22 +32,21 @@
   <main id="app">
     <section id="home" class="screen active">
       <div class="brand">
-        <span class="stamp">סודי ביותר</span>
         <h1 class="logo" dir="ltr">SNEAK</h1>
-        <p class="tagline">נכנסים בשקט. יוצאים עם השלל.</p>
+        <p class="tagline">Get in. Take it. Get out.</p>
         <canvas id="hero" width="680" height="600"></canvas>
       </div>
       <div class="stack">
-        <button class="btn primary" id="btn-play">שחק</button>
-        <button class="btn" id="btn-help">איך משחקים</button>
-        <button class="btn" id="btn-install" hidden>התקנה כאפליקציה</button>
+        <button class="btn primary" id="btn-play">Play</button>
+        <button class="btn" id="btn-help">How to play</button>
+        <button class="btn" id="btn-install" hidden>Install app</button>
       </div>
     </section>
 
     <section id="levels" class="screen">
       <header class="bar">
-        <button class="icon" data-go="home" aria-label="חזרה"><svg><use href="#i-back"/></svg></button>
-        <h2>תיקי מבצע</h2>
+        <button class="icon" data-go="home" aria-label="Back"><svg><use href="#i-back"/></svg></button>
+        <h2>Levels</h2>
         <div class="chip" id="total-stars" dir="ltr"></div>
       </header>
       <div id="map"></div>
@@ -55,22 +54,22 @@
 
     <section id="game" class="screen">
       <header class="bar">
-        <button class="icon" data-go="levels" aria-label="חזרה לרשימת השלבים"><svg><use href="#i-back"/></svg></button>
+        <button class="icon" data-go="levels" aria-label="Back to levels"><svg><use href="#i-back"/></svg></button>
         <div class="title"><h2 id="level-name"></h2><small id="level-stats"></small></div>
-        <button class="icon" id="btn-sound" aria-label="צליל"><svg><use id="sound-icon" href="#i-sound"/></svg></button>
-        <button class="icon" id="btn-info" aria-label="רמז"><svg><use href="#i-help"/></svg></button>
+        <button class="icon" id="btn-sound" aria-label="Sound"><svg><use id="sound-icon" href="#i-sound"/></svg></button>
+        <button class="icon" id="btn-info" aria-label="Hint"><svg><use href="#i-help"/></svg></button>
       </header>
       <div id="stage">
-        <canvas id="board" aria-label="לוח המשחק"></canvas>
+        <canvas id="board" aria-label="Game board"></canvas>
         <div id="inventory"></div>
         <div id="toast" role="status"></div>
       </div>
       <footer class="dock">
-        <button id="btn-undo"><span><svg><use href="#i-undo"/></svg></span>בטל</button>
-        <button id="btn-wait"><span><svg><use href="#i-wait"/></svg></span>המתן</button>
-        <button id="btn-shoot" class="danger" hidden><span><svg><use href="#i-shoot"/></svg></span>ירי</button>
-        <button id="btn-fit"><span><svg><use href="#i-fit"/></svg></span>תצוגה</button>
-        <button id="btn-restart"><span><svg><use href="#i-restart"/></svg></span>מחדש</button>
+        <button id="btn-undo"><span><svg><use href="#i-undo"/></svg></span>Undo</button>
+        <button id="btn-wait"><span><svg><use href="#i-wait"/></svg></span>Wait</button>
+        <button id="btn-shoot" class="danger" hidden><span><svg><use href="#i-shoot"/></svg></span>Shoot</button>
+        <button id="btn-fit"><span><svg><use href="#i-fit"/></svg></span>View</button>
+        <button id="btn-restart"><span><svg><use href="#i-restart"/></svg></span>Restart</button>
       </footer>
     </section>
 
