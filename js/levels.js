@@ -1,13 +1,61 @@
-/* SNEAK levels. 1 and 2 are drawn by hand as buildings: corridors round blocks of rooms,
- * with guards that have to be lured. The rest are still the generated mazes and are due
+/* SNEAK levels. 1-5 are drawn by hand as buildings: corridors round blocks of rooms.
+ * 1-3 teach one thing each; 4 and 5 are real challenges. 6 on are generated mazes, due
  * to be redrawn the same way. Check any change with tools/verify.html. */
 (function (root) {
   'use strict';
 
   const LEVELS = [
     {
+      name: 'First Job', par: 20,
+      hint: 'The lit tiles are what he sees. Go round the other way, to the safe and back.',
+      plan: [ // one guard watching one side of the corridor
+        '.SSS.',
+        'hhhhh',
+        'hCCCh',
+        'hCCCh',
+        'hhhhh',
+        '.EEE.',
+      ],
+      open: ['h1:2', 'h4:2', 'h5:2'],
+      items: { E: '2,5', $: '2,0' },
+      furniture: [],
+      guards: [{ at: [4, 2], dir: 'd' }],
+    },
+    {
+      name: 'On His Round', par: 20,
+      hint: 'He walks round the block. Tap yourself to wait, then stay behind him.',
+      plan: [ // one guard walking round the block
+        '.SSS.',
+        'hhhhh',
+        'hCCCh',
+        'hCCCh',
+        'hhhhh',
+        '.EEE.',
+      ],
+      open: ['h1:2', 'h4:2', 'h5:2'],
+      items: { E: '2,5', $: '2,0' },
+      furniture: [],
+      guards: [{ at: [0, 4], dir: 'u', route: [[0, 1], [4, 1], [4, 4]] }],
+    },
+    {
+      name: 'The Lure', par: 35,
+      hint: 'He guards the safe door. Let him see you, then run round the other side.',
+      plan: [ // one guard standing in front of the safe
+        '.SSS.',
+        'hhhhh',
+        'hCCCh',
+        'hCCCh',
+        'hhhhh',
+        '.EEE.',
+      ],
+      open: ['h1:2', 'h4:2', 'h5:2'],
+      items: { E: '2,5', $: '2,0' },
+      furniture: [],
+      guards: [{ at: [2, 1], dir: 'l' }],
+    },
+    {
       name: 'Night Shift', par: 35,
-      hint: 'Tap a neighbouring tile to move. Being seen is not losing: draw a guard away, then slip past.',
+      hint: 'Being seen is not losing: draw a guard away, then slip past.',
       plan: [
         'AAASSSBBB', // offices A and B, the safe room S between them
         'AAASSSBBB',
@@ -46,66 +94,6 @@
       guards: [
         { at: [2, 3], dir: 'l' },
         { at: [6, 2], dir: 'l', route: [[2, 2]] },
-      ],
-    },
-    {
-      name: 'Night Round', par: 35,
-      hint: 'He walks a fixed route. Tap yourself to wait. Tap him to see the route.',
-      plan: [
-        'aaaaaa',
-        'aaaaaa',
-        'aaaaaa',
-        'aaaaaa',
-        'aaaaaa',
-        'aaaaaa',
-        'aaaaaa',
-      ],
-      walls: ['h1:0-1', 'h2:1', 'h3:1-2', 'h4:1', 'h4:4', 'h5:0', 'h5:3-4', 'h6:1', 'h6:3-4', 'v1:2', 'v2:5', 'v3:1', 'v3:4', 'v4:1-2', 'v5:1-2'],
-      items: { E: '4,6', $: '0,0' },
-      furniture: [],
-      guards: [
-        { at: [2, 2], dir: 'r', route: [[2, 5]] },
-      ],
-    },
-    {
-      name: 'Spinner', par: 45,
-      hint: 'One guard turns on the spot, another walks. Learn both rhythms.',
-      plan: [
-        'aaaaaa',
-        'aaaaaa',
-        'aaaaaa',
-        'aaaaaa',
-        'aaaaaa',
-        'aaaaaa',
-        'aaaaaa',
-        'aaaaaa',
-      ],
-      walls: ['h1:1', 'h1:3', 'h2:1', 'h3:3-4', 'h4:1', 'h4:3-4', 'h5:2', 'h5:4', 'h6:3', 'h7:3', 'v1:2-6', 'v2:3', 'v2:6', 'v3:1', 'v4:1', 'v5:0-1', 'v5:6'],
-      items: { E: '0,7', $: '5,0' },
-      furniture: [],
-      guards: [
-        { at: [4, 3], dir: 'l', spin: ['l', 'l', 'l', 'r', 'r', 'r'] },
-        { at: [3, 5], dir: 'u', route: [[1, 1]] },
-      ],
-    },
-    {
-      name: 'Bait', par: 65, calm: 1,
-      hint: 'You cannot slip past him. Let him see you, then go round the other way.',
-      plan: [
-        'aaaaaa',
-        'aaaaaa',
-        'aaaaaa',
-        'aaaaaa',
-        'aaaaaa',
-        'aaaaaa',
-        'aaaaaa',
-        'aaaaaa',
-      ],
-      walls: ['h1:3-4', 'h2:4', 'h3:1', 'h5:1-4', 'h6:2', 'h6:4-5', 'h7:2', 'h7:4', 'v1:1', 'v1:3-4', 'v1:6', 'v2:1', 'v2:3', 'v3:2-3', 'v4:3', 'v5:3'],
-      items: { E: '2,7', $: '1,3' },
-      furniture: [],
-      guards: [
-        { at: [5, 4], dir: 'l' },
       ],
     },
     {
