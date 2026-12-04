@@ -420,18 +420,8 @@
     const front = fy > 0; // facing the viewer
     ring(c, u, v, 0.012, 0.3, 'rgba(40,20,50,0.22)');
 
-    // base disc with a pointer showing the way it faces
+    // the base disc it stands on
     cylinder(c, u, v, lift + 0.01, lift + 0.09, 0.27, look.baseTop, look.base, look.baseShade);
-    if (look.pointer) {
-      const [dx, dy] = E.DIRS[dir];
-      const z = lift + 0.092;
-      poly(c, [
-        project(u + dx * 0.4, v + dy * 0.4, z),
-        project(u + dx * 0.2 - dy * 0.11, v + dy * 0.2 + dx * 0.11, z),
-        project(u + dx * 0.2 + dy * 0.11, v + dy * 0.2 - dx * 0.11, z),
-      ], look.pointer);
-    }
-
     const [x, y] = project(u, v, lift + 0.09);
 
     if (look.bag && front) ellipse(c, x - fx * 11, y - 17, 8, 9, GOLD, '#fff', 1.2);
@@ -454,13 +444,12 @@
     if (look.bag && !front) ellipse(c, x - fx * 9, y - 14, 9, 10, GOLD, '#fff', 1.2);
 
     const hy = y - 23;
-    if (look.badge && front) ellipse(c, x + fx * 4 - 4, y - 9, 2.6, 2.8, GOLD, '#141a2b', 0.8);
     if (look.cap) capHead(c, x, hy, dir, front, look);
     else maskHead(c, x, hy, fx, front, look);
   }
 
   function capHead(c, x, hy, dir, front, look) {
-    // a long pale peak, drawn flat in the direction the guard looks
+    // the peak lies flat, pointing the way the guard looks
     const peak = () => {
       const [gx, gy] = E.DIRS[dir];
       const at = (ahead, across) => {
@@ -468,13 +457,13 @@
         return [x + px, hy - 4 + py];
       };
       c.beginPath();
-      c.moveTo(...at(0.1, -0.16));
-      c.bezierCurveTo(...at(0.56, -0.17), ...at(0.56, 0.17), ...at(0.1, 0.16));
+      c.moveTo(...at(0.12, -0.14));
+      c.bezierCurveTo(...at(0.43, -0.13), ...at(0.43, 0.13), ...at(0.12, 0.14));
       c.closePath();
       c.fillStyle = look.brim;
       c.fill();
-      c.strokeStyle = '#10131f';
-      c.lineWidth = 1.4;
+      c.strokeStyle = 'rgba(255,255,255,0.55)';
+      c.lineWidth = 1;
       c.stroke();
     };
 
@@ -491,9 +480,6 @@
     c.bezierCurveTo(x + 9, hy + 5, x - 9, hy + 5, x - 10.2, hy - 2);
     c.fillStyle = look.cap;
     c.fill();
-    c.strokeStyle = 'rgba(236,232,223,0.45)';
-    c.lineWidth = 1;
-    c.stroke();
     ellipse(c, x, hy - 5, 2.4, 2.1, GOLD);
     if (front) peak();
   }
@@ -519,7 +505,7 @@
 
   function drawThief(c, u, v, dir, loot, lift) {
     figure(c, u, v, dir, lift, {
-      baseTop: '#ffb48a', base: '#ff7a3d', baseShade: '#b9471a', pointer: '#fff',
+      baseTop: '#ffb48a', base: '#ff7a3d', baseShade: '#b9471a',
       coat: '#ff8a47', coatShade: '#cc4e17',
       skin: '#f8c9a0', hair: '#4a3148', bag: loot,
     });
@@ -529,10 +515,11 @@
     const alert = guard.mode === 'alert';
     const coat = alert ? ['#f0645a', '#a8261f'] : guard.card ? ['#2fb8ae', '#0f766f'] : ['#2b3350', '#11162a'];
     figure(c, u, v, guard.dir, lift, {
-      baseTop: '#ece8df', base: '#c9c4b8', baseShade: '#aaa598', 
+      baseTop: '#ece8df', base: '#c9c4b8', baseShade: '#aaa598',
       coat: coat[0], coatShade: coat[1],
-      cap: alert ? '#a5203a' : guard.card ? '#0b5f59' : '#2b3350', brim: '#ece8df',
-      skin: '#eab088', hair: '#3a2a2a', badge: true, bag: false,
+      cap: alert ? '#a5203a' : guard.card ? '#0b5f59' : '#1f1b2e',
+      brim: alert ? '#7e162b' : guard.card ? '#07433f' : '#100e19',
+      skin: '#eab088', hair: '#3a2a2a', bag: false,
     });
     if (alert || guard.mode === 'return') {
       const [x, y] = project(u, v, lift);
@@ -553,7 +540,7 @@
     ellipse(c, -14, 0, 5, 11, '#25212f');
     ellipse(c, 0, 0, 15, 8, '#55506b');
     ellipse(c, 17, 0, 8, 8, '#eab088');
-    ellipse(c, 25, 6, 8, 4, '#2b3350');
+    ellipse(c, 25, 6, 8, 4, '#1f1b2e');
     c.restore();
   }
 
