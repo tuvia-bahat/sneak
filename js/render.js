@@ -372,8 +372,15 @@
     }
   }
 
-  /* Furniture with a wall on its left shows its front to the right, otherwise downwards. */
-  const frontOf = (L, f) => (E.edgeAt(L, f.x, f.y, 'l') === '#' && E.edgeAt(L, f.x, f.y, 'u') !== '#' ? 'u' : 'v');
+  /* Furniture and the safe turn their front to a side the viewer can see AND that is
+   * open floor, never into a wall: downwards ('v') if possible, else to the right ('u'). */
+  function frontOf(L, f) {
+    const open = (d) => {
+      const [dx, dy] = E.DIRS[d];
+      return E.edgeAt(L, f.x, f.y, d) !== '#' && !['#', 'C'].includes(E.cellAt(L, f.x + dx, f.y + dy));
+    };
+    return !open('d') && open('r') ? 'u' : 'v';
+  }
 
   /* ---------- objects ---------- */
 

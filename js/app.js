@@ -101,6 +101,7 @@
     <li>Guards in eye contact alert each other.</li>
     <li>Doors open by themselves and shut behind you: nobody sees through them. A gap with no door is always open.</li>
     <li>Drag to look around, pinch or scroll to zoom, tap a guard to see his view.</li>
+    <li>A guard who loses you walks to where he last saw you, then follows the way you went.</li>
     <li>Keyboard: arrows / WASD move, Space waits, Z undoes, R restarts, F shoots.</li>
   </ul>`;
 

@@ -14,7 +14,8 @@
  *   items      { E, X, $, P, r, b, g } -> "x,y" or a list of them
  *              entrance, emergency exits, safe, power panel, keys, pistol
  *   furniture  "type x,y" – plant, fridge, wardrobe, bookshelf: block walking and sight
- *   guards     [{ at: [x, y], dir, path, spin, card }]
+ *   guards     [{ at: [x, y], dir, path, route, spin, card }]
+ *              route: waypoints [[x, y], ...] he walks between by the shortest way
  *
  * Edges are written "v3:0-4" (vertical line on the left of column 3, rows 0..4)
  * or "h2:1-5" (horizontal line on top of row 2, columns 1..5).
@@ -98,7 +99,9 @@
   function makeGuard(id, x, y, cfg) {
     // path "r5 d3" = waypoints relative to the previous one; the start is waypoint 0.
     const route = [];
-    if (cfg.path) {
+    if (cfg.route) {
+      route.push([x, y], ...cfg.route.map((p) => p.slice()));
+    } else if (cfg.path) {
       let cx = x, cy = y;
       route.push([cx, cy]);
       for (const step of cfg.path.trim().split(/\s+/)) {
@@ -120,6 +123,8 @@
       mode: 'idle',     // idle | alert | return
       fresh: false,     // spotted during the player's move: freezes for one guard phase
       seen: null,       // last tile where the player was seen
+      watching: false,  // had the player in view at the last look
+      lead: null,       // the tile he saw the player slip into from there
       home: null,       // where the chase started
       alive: true,
     };
@@ -170,7 +175,7 @@
 
   function opaque(L, x, y) {
     const c = cellAt(L, x, y);
-    return c === '#' || c === 'C';
+    return c === '#' || c === 'C' || c === '$';
   }
 
   // nothing and nobody can stand on these
@@ -178,7 +183,7 @@
 
   /* ---------- line of sight ----------
    * Geometry on the floor plan: walls and doors are thin strips on the tile edges,
-   * tall furniture fills its tile. A tile counts as seen only if the eye (the middle
+   * tall furniture and the safe fill their tile. A tile counts as seen only if the eye (the middle
    * of the guard's tile) reaches its middle AND most of it: at least 3 of 4 points
    * around the middle. So a tile that is mostly in the shadow of a corner is hidden.
    * Nothing that blocks sight ever moves, so each answer is worked out once per level. */
@@ -207,7 +212,7 @@
     const list = [];
     for (let y = 0; y < L.h; y++) {
       for (let x = 0; x < L.w; x++) {
-        if (L.cells[y * L.w + x] === 'C') list.push([x + CELL_INSET, y + CELL_INSET, x + 1 - CELL_INSET, y + 1 - CELL_INSET]);
+        if (L.cells[y * L.w + x] === 'C' || L.cells[y * L.w + x] === '$') list.push([x + CELL_INSET, y + CELL_INSET, x + 1 - CELL_INSET, y + 1 - CELL_INSET]);
       }
     }
     for (let y = 0; y < L.h; y++) {
@@ -277,6 +282,8 @@
 
   function track(s, g) {
     g.seen = [s.x, s.y];
+    g.watching = true;
+    g.lead = null;
     g.dir = dirToward(g, s.x, s.y);
   }
 
@@ -288,6 +295,12 @@
         alertGuard(s, g, phase, events);
         track(s, g);
         watching.add(g.id);
+      } else if (g.alive && g.watching) {
+        // The player just left his view. If that was one step on from where he was
+        // last seen, the guard saw which way it went.
+        g.watching = false;
+        const oneStep = Math.abs(s.x - g.seen[0]) + Math.abs(s.y - g.seen[1]) === 1;
+        if (phase === 'player' && oneStep) g.lead = [s.x, s.y];
       }
     }
     let grew = watching.size > 0;
@@ -380,7 +393,12 @@
   function guardTurn(L, s, g, events) {
     if (g.mode === 'alert') {
       if (g.fresh) { g.fresh = false; return; }
-      const [tx, ty] = g.seen;
+      let [tx, ty] = g.seen;
+      // at the last seen tile: carry on the way the player was seen to go
+      if (g.lead && g.x === tx && g.y === ty) {
+        [tx, ty] = g.seen = g.lead;
+        g.lead = null;
+      }
       const step = nextStep(L, s, g, tx, ty);
       if (step) {
         moveGuard(L, s, g, step, events);
@@ -405,13 +423,21 @@
       g.mode = 'idle';
       g.home = null;
       g.seen = null;
+      g.lead = null;
       if (g.route) lookOnward(L, s, g);
       else g.dir = hd;
       return;
     }
     if (g.route) {
       if (g.x === g.route[g.wp][0] && g.y === g.route[g.wp][1]) g.wp = (g.wp + 1) % g.route.length;
-      const step = nextStep(L, s, g, g.route[g.wp][0], g.route[g.wp][1]);
+      let step = nextStep(L, s, g, g.route[g.wp][0], g.route[g.wp][1]);
+      if (step === null) {
+        // a colleague is in the way: turn round and walk the route the other way
+        for (let k = 0; k < g.route.length && !step; k++) {
+          g.wp = (g.wp + 1) % g.route.length;
+          step = nextStep(L, s, g, g.route[g.wp][0], g.route[g.wp][1]);
+        }
+      }
       if (step) moveGuard(L, s, g, step, events);
       if (g.x === g.route[g.wp][0] && g.y === g.route[g.wp][1]) g.wp = (g.wp + 1) % g.route.length;
       lookOnward(L, s, g);
@@ -559,7 +585,7 @@
     for (const g of s.guards) {
       if (!g.alive) { k += ';x'; continue; }
       k += `;${g.x},${g.y},${g.dir},${g.wp},${g.si},${g.mode[0]}${+g.fresh}`;
-      if (g.mode !== 'idle') k += `,${g.seen},${g.home}`;
+      if (g.mode !== 'idle') k += `,${g.seen},${g.home},${+g.watching},${g.lead}`;
     }
     return k;
   }
