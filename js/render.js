@@ -13,7 +13,7 @@
   const SLAB = 0.22;
   const WALL = 0.32;
   const DOOR_H = 0.74;   // doors stand taller than the walls: nobody sees through them
-  const FRAME = ['#4a3428', '#3a281f', '#2c1e17'];
+  const FRAME = ['#6b778c', '#4d586c', '#3a4354'];
   const WT = 0.05; // half thickness of a wall
 
   const E = root.SNEAK.engine;
@@ -32,14 +32,10 @@
   const GOLD = '#ffbe3d';
   const CORAL = '#e5453b';
   const EXIT = '#2fbf8f';
-  // door leaf colours: top, left face, right face
-  const DOOR = {
-    '+': ['#e0a46c', '#c5844c', '#a56a39'],
-    R: ['#ff7384', '#e4475c', '#b9293e'],
-    B: ['#6fa8ff', '#3b82f6', '#2562c4'],
-    Z: ['#ffc247', '#f0a30a', '#bd7f05'],
-    K: ['#35c9bf', '#139e96', '#0b7670'],
-  };
+  // electric sliding doors: steel leaves (top, left face, right face); the stripe says what kind
+  const STEEL = ['#e9eff5', '#b9c6d4', '#93a2b3'];
+  const DOOR = { '+': '#5f6f84', R: '#e4475c', B: '#3b82f6', Z: '#f0a30a', K: '#139e96' };
+  const SENSOR = '#4ff0d0';
 
   const lerp = (a, b, t) => a + (b - a) * t;
   const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
@@ -207,11 +203,11 @@
     prism(c, b.u0, b.v0, b.u1, b.v1, 0, height, theme.top, theme.wl, theme.wr);
   }
 
-  /* An automatic sliding door in a frame. `slide` is 0 closed .. 1 fully open. */
+  /* An electric sliding door in a metal frame. `slide` is 0 closed .. 1 fully open. */
   function drawEdge(c, L, s, item, theme, slide) {
     const { edge } = item;
     if (edge.type === '#') { wall(c, item, theme); return; }
-    const [top, left, right] = DOOR[edge.type];
+    const color = DOOR[edge.type];
     const from = edge.alongU ? item.u0 : item.v0;
     const to = edge.alongU ? item.u1 : item.v1;
     const across = edge.alongU ? edge.y : edge.x;
@@ -223,18 +219,27 @@
     const middle = (from + to) / 2;
     const width = (middle - from - jamb) * (1 - slide * 0.92);
     block(from, from + jamb, 0.07, 0, DOOR_H, ...FRAME);
-    if (width > 0.01) {
-      block(from + jamb, from + jamb + width - 0.012, 0.035, 0, DOOR_H - 0.1, top, left, right);
-      block(to - jamb - width + 0.012, to - jamb, 0.035, 0, DOOR_H - 0.1, top, left, right);
+    // a band across the face of each leaf that we can see
+    const face = across + 0.036;
+    const at = (a, z) => (edge.alongU ? project(a, face, z) : project(face, a, z));
+    const leaf = (a, b) => {
+      block(a, b, 0.035, 0, DOOR_H - 0.1, ...STEEL);
+      line(c, [at(a + 0.015, 0.34), at(b - 0.015, 0.34)], color, edge.type === '+' ? 2 : 4.5);
+    };
+    if (width > 0.02) {
+      leaf(from + jamb, from + jamb + width - 0.012);
+      leaf(to - jamb - width + 0.012, to - jamb);
     }
     block(to - jamb, to, 0.07, 0, DOOR_H, ...FRAME);
     block(from, to, 0.07, DOOR_H - 0.1, DOOR_H, ...FRAME);
 
     const locked = edge.type !== '+' && !E.isEdgeOpen(L, s, edge.id);
-    if (locked) {
-      const [x, y] = edge.alongU ? project(middle, across, DOOR_H) : project(across, middle, DOOR_H);
-      badge(c, edge.type, x, y - 11, left);
-    }
+    const [x, y] = edge.alongU ? project(middle, across, DOOR_H) : project(across, middle, DOOR_H);
+    // the motion sensor above the door
+    const light = locked ? color : SENSOR;
+    ellipse(c, x, y, 6.5, 5, locked ? 'rgba(255,255,255,0.15)' : 'rgba(79,240,208,0.3)');
+    ellipse(c, x, y, 3, 2.4, light);
+    if (locked) badge(c, edge.type, x, y - 13, color);
   }
 
   /* Round badge saying what a locked door needs. */
