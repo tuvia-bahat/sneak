@@ -13,7 +13,7 @@
  *              so nobody ever sees through one. An edge with no wall is an open passage.
  *   items      { E, X, $, P, r, b, g } -> "x,y" or a list of them
  *              entrance, emergency exits, safe, power panel, keys, pistol
- *   furniture  "type x,y [WxH]" – blocks walking; only TALL types also block sight
+ *   furniture  "type x,y" – plant, fridge, wardrobe, bookshelf: block walking and sight
  *   guards     [{ at: [x, y], dir, path, spin, card }]
  *
  * Edges are written "v3:0-4" (vertical line on the left of column 3, rows 0..4)
@@ -25,7 +25,7 @@
 
   const DIRS = { u: [0, -1], r: [1, 0], d: [0, 1], l: [-1, 0] };
   const ORDER = ['u', 'r', 'd', 'l']; // fixed tie-break order
-    const TALL = ['closet', 'pillar', 'shelf'];
+    const TALL = ['plant', 'fridge', 'wardrobe', 'bookshelf']; // all furniture should hide you
   /* Edge ids: vertical edges first (h rows of w+1), then horizontal (h+1 rows of w). */
   function edgeId(L, x, y, dir) {
     if (dir === 'l' || dir === 'r') return y * (L.w + 1) + x + (dir === 'r' ? 1 : 0);
@@ -165,10 +165,10 @@
     return s.opened.includes(id);
   }
 
-  // only a passage with neither wall nor door lets sight (and bullets) through
+  // only a passage with neither wall nor door lets bullets through
   const clear = (L, x, y, dir) => L.edges[edgeId(L, x, y, dir)] === '';
 
-  function opaque(L, s, x, y) {
+  function opaque(L, x, y) {
     const c = cellAt(L, x, y);
     return c === '#' || c === 'C';
   }
@@ -176,31 +176,71 @@
   // nothing and nobody can stand on these
   const blocked = (c) => c === '#' || c === 'C' || c === 'F';
 
-  /* Symmetric grid line of sight between two tile centres. */
-  function lineClear(L, s, x0, y0, x1, y1) {
-    const nx = Math.abs(x1 - x0), ny = Math.abs(y1 - y0);
-    const sx = Math.sign(x1 - x0), sy = Math.sign(y1 - y0);
-    const h = sx > 0 ? 'r' : 'l', v = sy > 0 ? 'd' : 'u';
-    let x = x0, y = y0, ix = 0, iy = 0;
-    while (ix < nx || iy < ny) {
-      const cmp = (1 + 2 * ix) * ny - (1 + 2 * iy) * nx;
-      if (cmp === 0) {
-        // exactly through a corner: visible if either way around the corner is clear
-        const viaX = clear(L, x, y, h) && !opaque(L, s, x + sx, y) && clear(L, x + sx, y, v);
-        const viaY = clear(L, x, y, v) && !opaque(L, s, x, y + sy) && clear(L, x, y + sy, h);
-        if (!viaX && !viaY) return false;
-        x += sx; y += sy; ix++; iy++;
-      } else if (cmp < 0) {
-        if (!clear(L, x, y, h)) return false;
-        x += sx; ix++;
-      } else {
-        if (!clear(L, x, y, v)) return false;
-        y += sy; iy++;
+  /* ---------- line of sight ----------
+   * Geometry on the floor plan: walls and doors are thin strips on the tile edges,
+   * tall furniture fills its tile. A tile counts as seen only if the eye (the middle
+   * of the guard's tile) reaches its middle AND most of it: at least 3 of 4 points
+   * around the middle. So a tile that is mostly in the shadow of a corner is hidden.
+   * Nothing that blocks sight ever moves, so each answer is worked out once per level. */
+  const WALL_HALF = 0.02;
+  const CELL_INSET = 0.08;
+  const SPREAD = 0.3;
+
+  /* Does the segment from (x0,y0) to (x1,y1) touch the rectangle? */
+  function hits(x0, y0, x1, y1, r) {
+    let near = 0, far = 1;
+    for (const [from, delta, lo, hi] of [[x0, x1 - x0, r[0], r[2]], [y0, y1 - y0, r[1], r[3]]]) {
+      if (delta === 0) {
+        if (from < lo || from > hi) return false;
+        continue;
       }
-      if (x === x1 && y === y1) return true;
-      if (opaque(L, s, x, y)) return false;
+      const a = (lo - from) / delta, b = (hi - from) / delta;
+      near = Math.max(near, Math.min(a, b));
+      far = Math.min(far, Math.max(a, b));
+      if (near > far) return false;
     }
     return true;
+  }
+
+  function blockers(L) {
+    if (L.blockers) return L.blockers;
+    const list = [];
+    for (let y = 0; y < L.h; y++) {
+      for (let x = 0; x < L.w; x++) {
+        if (L.cells[y * L.w + x] === 'C') list.push([x + CELL_INSET, y + CELL_INSET, x + 1 - CELL_INSET, y + 1 - CELL_INSET]);
+      }
+    }
+    for (let y = 0; y < L.h; y++) {
+      for (let x = 0; x <= L.w; x++) {
+        if (L.edges[edgeId(L, x, y, 'l')]) list.push([x - WALL_HALF, y, x + WALL_HALF, y + 1]);
+      }
+    }
+    for (let y = 0; y <= L.h; y++) {
+      for (let x = 0; x < L.w; x++) {
+        if (L.edges[edgeId(L, x, y, 'u')]) list.push([x, y - WALL_HALF, x + 1, y + WALL_HALF]);
+      }
+    }
+    L.blockers = list;
+    return list;
+  }
+
+  function lineClear(L, x0, y0, x1, y1) {
+    const n = L.w * L.h;
+    if (!L.los) L.los = new Uint8Array(n * n); // 0 unknown, 1 clear, 2 hidden
+    const key = (y0 * L.w + x0) * n + (y1 * L.w + x1);
+    if (L.los[key]) return L.los[key] === 1;
+    const ex = x0 + 0.5, ey = y0 + 0.5;
+    const reach = (px, py) => !blockers(L).some((r) => hits(ex, ey, px, py, r));
+    let seen = reach(x1 + 0.5, y1 + 0.5);
+    if (seen) {
+      let points = 0;
+      for (const dx of [-SPREAD, SPREAD]) {
+        for (const dy of [-SPREAD, SPREAD]) points += reach(x1 + 0.5 + dx, y1 + 0.5 + dy) ? 1 : 0;
+      }
+      seen = points >= 3;
+    }
+    L.los[key] = seen ? 1 : 2;
+    return seen;
   }
 
   /* Is tile (tx,ty) seen by a guard at (g.x,g.y) facing dir?
@@ -211,7 +251,7 @@
     const dx = tx - g.x, dy = ty - g.y;
     const forward = dx * fx + dy * fy;
     if (forward < 0 || (dx === 0 && dy === 0)) return false;
-    return lineClear(L, s, g.x, g.y, tx, ty);
+    return lineClear(L, g.x, g.y, tx, ty);
   }
 
   function dirToward(g, tx, ty) {
@@ -329,6 +369,14 @@
     s.opened.sort((a, b) => a - b);
   }
 
+  /* A patrolling guard never stands staring at a wall, a shut door or a piece of
+   * furniture: he turns to where he will walk next as soon as he gets there. */
+  function lookOnward(L, s, g) {
+    if (clear(L, g.x, g.y, g.dir) && !opaque(L, g.x + DIRS[g.dir][0], g.y + DIRS[g.dir][1])) return;
+    const step = nextStep(L, s, g, g.route[g.wp][0], g.route[g.wp][1]);
+    if (step) g.dir = step.d;
+  }
+
   function guardTurn(L, s, g, events) {
     if (g.mode === 'alert') {
       if (g.fresh) { g.fresh = false; return; }
@@ -357,7 +405,8 @@
       g.mode = 'idle';
       g.home = null;
       g.seen = null;
-      g.dir = g.route ? g.dir : hd;
+      if (g.route) lookOnward(L, s, g);
+      else g.dir = hd;
       return;
     }
     if (g.route) {
@@ -365,6 +414,7 @@
       const step = nextStep(L, s, g, g.route[g.wp][0], g.route[g.wp][1]);
       if (step) moveGuard(L, s, g, step, events);
       if (g.x === g.route[g.wp][0] && g.y === g.route[g.wp][1]) g.wp = (g.wp + 1) % g.route.length;
+      lookOnward(L, s, g);
     } else if (g.spin) {
       g.si = (g.si + 1) % g.spin.length;
       g.dir = g.spin[g.si];
@@ -402,7 +452,7 @@
         if (!clear(L, x, y, d)) break;
         x += DIRS[d][0];
         y += DIRS[d][1];
-        if (opaque(L, s, x, y)) break;
+        if (opaque(L, x, y)) break;
         const hit = s.guards.find((g) => g.alive && g.x === x && g.y === y);
         if (hit) {
           hit.alive = false;
@@ -496,7 +546,7 @@
       const level = g.mode === 'alert' ? 2 : 1;
       for (let y = 0; y < L.h; y++) {
         for (let x = 0; x < L.w; x++) {
-          if (!inside(L, x, y) || opaque(L, s, x, y)) continue;
+          if (!inside(L, x, y) || opaque(L, x, y)) continue;
           if (sees(L, s, g, x, y)) out[y * L.w + x] = Math.max(out[y * L.w + x], level);
         }
       }

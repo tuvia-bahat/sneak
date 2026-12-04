@@ -23,7 +23,8 @@
       open: ['h6:4'],
       doors: { '+': ['h3:1'] },
       items: { E: '5,7', $: '0,0' },
-      furniture: ['bed 2,0 2x1', 'table 1,4 2x1', 'sofa 5,3 1x2', 'plant 2,7'],
+      furniture: ['plant 0,2'],
+
     },
     {
       name: 'Behind His Back', par: 30,
@@ -42,7 +43,7 @@
       open: ['h6:4'],
       doors: { '+': ['h3:6'] },
       items: { E: '0,8', $: '6,0' },
-      furniture: ['desk 3,0 2x1', 'sofa 4,4 2x1', 'bed 0,6 2x1'],
+      furniture: [],
       guards: [{ at: [3, 4], dir: 'l' }],
     },
     {
@@ -61,12 +62,12 @@
       ],
       doors: { '+': ['h3:3', 'h5:3', 'h7:3'] },
       items: { E: '3,8', $: '3,0' },
-      furniture: ['desk 2,1', 'table 2,6', 'plant 5,5'],
-      guards: [{ at: [0, 3], dir: 'r', path: 'r6' }],
+      furniture: [],
+      guards: [{ at: [0, 4], dir: 'r', path: 'r4' }],
     },
     {
       name: 'Spinner', par: 40, calm: 1,
-      hint: 'This guard turns in place every three turns. Cabinets hide you.',
+      hint: 'This guard turns in place every three turns. Furniture hides you.',
       plan: [
         '..aaa..',
         '..aaa..',
@@ -81,9 +82,9 @@
       open: ['h2:4'],
       doors: { '+': ['h7:2'] },
       items: { E: '3,8', $: '3,0' },
-      furniture: ['closet 1,3', 'closet 5,3', 'closet 1,5', 'closet 5,5', 'closet 5,6', 'closet 3,5'],
+      furniture: ['plant 3,3'],
       guards: [
-        { at: [3, 2], dir: 'l', spin: ['l', 'l', 'l', 'u', 'u', 'u'] },
+        { at: [4, 3], dir: 'r', spin: ['r', 'r', 'r', 'd', 'd', 'd'] },
       ],
     },
     {
@@ -100,12 +101,12 @@
       walls: ['v1:1-4', 'v2:1-4'],
       doors: { '+': ['v3:2'] },
       items: { E: '0,0', $: '1,4' },
-      furniture: ['plant 4,3'],
+      furniture: [],
       guards: [{ at: [1, 2], dir: 'd' }],
     },
     {
-      name: 'Pillar Hall', par: 35, calm: 1,
-      hint: 'Pillars block his line of sight.',
+      name: 'The Atrium', par: 50, calm: 1,
+      hint: 'Big plants block his line of sight.',
       plan: [
         '..aaa..',
         '..aaa..',
@@ -121,12 +122,8 @@
       ],
       doors: { '+': ['h2:3', 'h9:3'] },
       items: { E: '3,10', $: '3,0' },
-      furniture: [
-        'pillar 1,3', 'pillar 3,3', 'pillar 5,3',
-        'pillar 1,5', 'pillar 3,5', 'pillar 5,5',
-        'pillar 1,7', 'pillar 3,7', 'pillar 5,7',
-      ],
-      guards: [{ at: [0, 4], dir: 'r', path: 'r6' }, { at: [6, 6], dir: 'l', path: 'l6' }],
+      furniture: ['plant 1,3', 'plant 5,3', 'plant 3,5', 'plant 1,7', 'plant 5,7'],
+      guards: [{ at: [0, 4], dir: 'r', path: 'r6' }, { at: [3, 4], dir: 'r', path: 'r2' }],
     },
     {
       name: 'The Red Key', par: 75,
@@ -147,10 +144,10 @@
       open: ['h4:6'],
       doors: { '+': ['h4:1', 'h7:5'], R: ['h7:1'] },
       items: { E: '0,0', r: '7,0', $: '0,10', X: '6,10' },
-      furniture: ['table 1,1 2x1', 'bed 4,0 2x1', 'closet 3,5', 'sofa 3,9 2x1', 'pillar 0,2', 'pillar 3,6'],
+      furniture: ['plant 2,4'],
       guards: [
-        { at: [5, 10], dir: 'l', path: 'l2' },
-        { at: [1, 9], dir: 'd', spin: ['d', 'd', 'd', 'r', 'r', 'r'] },
+        { at: [6, 9], dir: 'l', path: 'l3' },
+        { at: [5, 7], dir: 'd', path: 'd3' },
       ],
     },
     {
@@ -169,10 +166,10 @@
       ],
       walls: ['h2:1-2', 'h2:4-5', 'h7:1-2', 'h7:4-5', 'v2:3-5', 'v5:3-5'],
       items: { E: '3,8', $: '3,0' },
-      furniture: ['pillar 3,4', 'pillar 3,5'],
+      furniture: ['plant 3,4', 'plant 3,5'],
       guards: [
-        { at: [0, 3], dir: 'r', spin: ['r', 'r', 'd', 'd'] },
-        { at: [6, 3], dir: 'l', spin: ['l', 'l', 'u', 'u'] },
+        { at: [2, 2], dir: 'l', path: 'l2' },
+        { at: [1, 4], dir: 'u', path: 'u2' },
       ],
     },
     {
@@ -193,7 +190,7 @@
       ],
       doors: { '+': ['v5:1', 'h3:2', 'v5:4', 'v3:6', 'h8:4', 'h4:6'] },
       items: { E: '0,0', $: '7,6', X: ['7,0', '0,10'] },
-      furniture: ['table 1,1 2x1', 'bed 0,5 2x1', 'sofa 2,9 2x1', 'closet 5,2'],
+      furniture: [],
       guards: [{ at: [3, 4], dir: 'd', path: 'd3' }, { at: [6, 1], dir: 'd', path: 'd2' }],
     },
     {
@@ -212,10 +209,10 @@
       open: ['v3:1'],
       doors: { '+': ['v5:1', 'v5:5'], Z: ['v3:5'] },
       items: { E: '0,0', P: '7,0', $: '0,7', X: '7,7' },
-      furniture: ['sofa 0,2 2x1', 'desk 5,2 2x1', 'table 6,5', 'pillar 2,0', 'pillar 4,5', 'closet 2,7'],
+      furniture: ['plant 3,3'],
       guards: [
-        { at: [5, 5], dir: 'u', spin: ['u', 'u', 'u', 'r', 'r', 'r'] },
-        { at: [4, 4], dir: 'r', spin: ['r', 'r', 'r', 'd', 'd', 'd'] },
+        { at: [7, 5], dir: 'l', spin: ['l', 'l', 'l', 'd', 'd', 'd'] },
+        { at: [5, 4], dir: 'd', spin: ['d', 'd', 'r', 'r'] },
       ],
     },
     {
@@ -236,10 +233,10 @@
       open: ['h3:2'],
       doors: { '+': ['v4:1', 'h3:6', 'h7:5'], K: ['v3:8'] },
       items: { E: '0,0', g: '7,0', $: '0,9', X: '7,9' },
-      furniture: ['closet 3,4', 'closet 3,5', 'desk 5,0 2x1', 'sofa 4,9 2x1'],
+      furniture: [],
       guards: [
-        { at: [1, 3], dir: 'r', path: 'r5', card: true },
-        { at: [5, 5], dir: 'd', spin: ['d', 'l', 'u', 'r'] },
+        { at: [1, 3], dir: 'r', path: 'r3', card: true },
+        { at: [4, 3], dir: 'r', spin: ['r', 'r', 'l', 'l'] },
       ],
     },
     {
@@ -264,16 +261,11 @@
       open: ['v8:4', 'h7:3', 'h4:7', 'h7:5-7', 'v7:7-9', 'h10:7-10', 'v11:7', 'v11:9'],
       doors: { '+': ['h2:7', 'v9:3', 'v3:5', 'v3:9'], R: ['v8:2'] },
       items: { E: '5,4', r: '0,5', $: '10,0', X: ['6,0', '10,13', '1,9'] },
-      furniture: [
-        'washer 6,1', 'bed 8,0 2x1', 'desk 9,2 2x1', 'bath 10,3',
-        'desk 9,4 2x1', 'closet 8,6', 'bed 9,6 2x1',
-        'bed 0,6 2x2', 'sofa 0,9', 'toilet 4,7', 'bath 3,8',
-        'counter 5,9 2x1', 'counter 6,7 1x2', 'table 8,8 2x1',
-        'desk 13,8 1x2', 'sofa 8,11 2x1', 'sofa 10,11 1x2', 'table 8,12', 'closet 10,9', 'closet 10,10'],
+      furniture: ['fridge 6,7', 'wardrobe 8,6', 'wardrobe 0,7', 'bookshelf 13,7', 'plant 7,13'],
       guards: [
-        { at: [11, 8], dir: 'd', spin: ['d', 'd', 'u', 'u'] },
-        { at: [7, 13], dir: 'd', spin: ['d', 'd', 'd', 'l', 'l', 'l'] },
-        { at: [3, 9], dir: 'l', spin: ['l', 'l', 'l', 'r', 'r', 'r'] },
+        { at: [10, 7], dir: 'd', path: 'd2' },
+        { at: [9, 11], dir: 'l', path: 'l2' },
+        { at: [8, 13], dir: 'u', path: 'u5' },
       ],
     },
   ];

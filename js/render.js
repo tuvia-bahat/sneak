@@ -23,7 +23,6 @@
   const THEME = {
     floor: '#3b4763', top: '#ece8df', wl: '#c9c4b8', wr: '#aaa598',
     left: '#252e46', right: '#1d2539', ink: '#141a2b',
-    low: ['#7d89a6', '#66718d', '#545e78'], tall: ['#a9b2c9', '#808aa4', '#68718a'],
   };
   const themeOf = () => THEME;
 
@@ -51,7 +50,7 @@
       const u = i % L.w, v = Math.floor(i / L.w);
       b.x0 = Math.min(b.x0, project(u, v + 1)[0]);
       b.x1 = Math.max(b.x1, project(u + 1, v)[0]);
-      b.y0 = Math.min(b.y0, project(u, v, 1.2)[1]);
+      b.y0 = Math.min(b.y0, project(u, v, 1.4)[1]);
       b.y1 = Math.max(b.y1, project(u + 1, v + 1, -SLAB)[1]);
     }
     return b;
@@ -261,15 +260,60 @@
     c.restore();
   }
 
-  /* ---------- furniture: small sculpted blocks ---------- */
+  /* ---------- furniture: real things, tall enough to hide behind ---------- */
 
-  function drawFurniture(c, item, theme) {
+  const WOOD = ['#d9a978', '#b9854f', '#97683a'];
+  const BOOKS = ['#e4475c', '#f2c14e', '#35c9bf', '#6fa8ff', '#e9e2d0'];
+
+  function drawFurniture(c, item, theme, front) {
     const f = item.furniture;
     const { u0, v0, u1, v1 } = item;
-    if (f.type === 'pillar') prism(c, u0 + 0.12, v0 + 0.12, u1 - 0.12, v1 - 0.12, 0, 0.8, ...theme.tall);
-    else if (f.tall) prism(c, u0, v0, u1, v1, 0, 0.7, ...theme.tall);
-    else prism(c, u0 + 0.04, v0 + 0.04, u1 - 0.04, v1 - 0.04, 0, 0.2, ...theme.low);
+    const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
+    // a point on the face the piece shows to the room: a runs across it, z up it
+    const at = (a, z) => (front === 'u'
+      ? project(u1, lerp(v0, v1, a), z)
+      : project(lerp(u0, u1, a), v1, z));
+    if (f.type === 'plant') {
+      cylinder(c, cu, cv, 0, 0.3, 0.22, '#5b3a2c', '#d9825f', '#a65a3d');
+      const [x, y] = project(cu, cv, 0.3);
+      for (const [dx, dy, rx, ry, turn, color] of [
+        [-13, -8, 14, 7, 0.6, '#2f8f63'], [13, -10, 14, 7, -0.6, '#2a7f58'], [-9, -22, 13, 7, 1.0, '#3aa874'],
+        [10, -23, 13, 7, -1.0, '#36996b'], [0, -14, 9, 15, 0, '#48b983'], [0, -31, 8, 13, 0, '#5ccb93'],
+      ]) {
+        c.beginPath();
+        c.ellipse(x + dx, y + dy, rx, ry, turn, 0, Math.PI * 2);
+        c.fillStyle = color;
+        c.fill();
+        c.strokeStyle = theme.ink;
+        c.lineWidth = 0.8;
+        c.stroke();
+      }
+    } else if (f.type === 'fridge') {
+      prism(c, u0 + 0.04, v0 + 0.04, u1 - 0.04, v1 - 0.04, 0, 1.05, '#ffffff', '#e3e9ef', '#bcc6d1');
+      line(c, [at(0.06, 0.68), at(0.94, 0.68)], '#7e8a99', 1.6);
+      line(c, [at(0.8, 0.76), at(0.8, 0.96)], '#5d6878', 3);
+      line(c, [at(0.8, 0.3), at(0.8, 0.6)], '#5d6878', 3);
+    } else if (f.type === 'bookshelf') {
+      prism(c, u0, v0, u1, v1, 0, 0.9, ...WOOD);
+      for (let row = 0; row < 3; row++) {
+        const z = 0.12 + row * 0.27;
+        line(c, [at(0.08, z - 0.04), at(0.92, z - 0.04)], '#4a3020', 1.5);
+        for (let k = 0; k < 6; k++) {
+          const a = 0.14 + k * 0.13;
+          line(c, [at(a, z), at(a, z + 0.14 + ((k + row) % 3) * 0.02)], BOOKS[(k + row * 2) % BOOKS.length], 3.2);
+        }
+      }
+    } else { // wardrobe
+      prism(c, u0, v0, u1, v1, 0, 0.9, ...WOOD);
+      line(c, [at(0.5, 0.06), at(0.5, 0.84)], '#5d3d22', 1.5);
+      line(c, [at(0.08, 0.84), at(0.92, 0.84)], '#5d3d22', 1.5);
+      line(c, [at(0.42, 0.4), at(0.42, 0.52)], '#ffe0a8', 2.4);
+      line(c, [at(0.58, 0.4), at(0.58, 0.52)], '#ffe0a8', 2.4);
+    }
   }
+
+  /* Furniture with a wall on its left shows its front to the right, otherwise downwards. */
+  const frontOf = (L, f) => (E.edgeAt(L, f.x, f.y, 'l') === '#' && E.edgeAt(L, f.x, f.y, 'u') !== '#' ? 'u' : 'v');
 
   /* ---------- objects ---------- */
 
@@ -540,7 +584,7 @@
       let paint;
       if (item.edge) paint = () => drawEdge(c, L, next, item, theme, sliding.get(item.edge.id) || 0);
       else if (item.post) paint = () => wall(c, item, theme, WALL);
-      else paint = () => drawFurniture(c, item, theme);
+      else paint = () => drawFurniture(c, item, theme, frontOf(L, item.furniture));
       items.push({ u0: item.u0, v0: item.v0, u1: item.u1, v1: item.v1, paint });
     }
 
