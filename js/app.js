@@ -15,7 +15,7 @@
 
   /* ---------- progress ---------- */
   // kept by level name, so that adding or moving levels never hands out stars for one not played
-  const STORE = 'sneak.progress.part1.v7';
+  const STORE = 'sneak.progress.part1.v8';
   const read = (key) => {
     try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
   };

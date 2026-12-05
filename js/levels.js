@@ -1,6 +1,10 @@
 /* SNEAK, part 1: fifteen floor plans of a building, each a little harder than the one before.
- * Only stealth: corridors, rooms, guards and a safe. Each later part will add one new idea.
- * A guard who stands still is in a corner, or has his back to a wall and keeps turning.
+ * Only stealth: corridors, rooms, guards and a safe. Each later part will add one new thing.
+ * A guard either stands still in a corner or walks a round; nobody just turns on the spot.
+ * Every level is built around one idea (tools/ideas.js proves it is needed):
+ *   1 his back  2 the chase  3 trading places  4 the extra step  5 while he looks away
+ *   6 cover  7 order  8 both at once  9 never both  10 the way out  11 shifting a patrol
+ *   12 a chain  13 the patrol as a clock  14 everything together  15 the final test
  * No hints live here on purpose. Check any change with tools/verify.html. */
 (function (root) {
   'use strict';
@@ -20,7 +24,7 @@
       items: { E: '1,5', $: '1,0' },
       furniture: [],
       guards: [
-        { at: [2, 1], dir: 'd', route: [[2, 5]] },
+        { at: [1, 2], dir: 'r', route: [[3, 4]] },
       ],
     },
     {
@@ -41,21 +45,39 @@
       ],
     },
     {
-      name: 'Front Desk', par: 35,
+      name: 'Front Desk', par: 30,
       plan: [
-        '..VV..',
-        'AAccBB',
-        'AAccBB',
+        '.VVV.',
+        'ccccc',
+        'c...c',
+        'c...c',
+        'ccccc',
+        '.LLL.',
+      ],
+      open: ['h1:2', 'h5:2'],
+      items: { E: '2,5', $: '2,0' },
+      furniture: [],
+      guards: [
+        { at: [4, 1], dir: 'd' },
+      ],
+    },
+    {
+      name: 'East Wing', par: 60,
+      plan: [
+        '..VVV.',
+        'AAcccc',
+        'AAc..c',
         'cccccc',
-        'c..c.c',
+        'cccccc',
+        'c..cBB',
         'cccccc',
         '.LLL..',
       ],
-      open: ['h1:2', 'h3:0', 'h3:5', 'h6:2'],
-      items: { E: '2,6', $: '2,0' },
-      furniture: [],
+      open: ['h1:3', 'v2:1', 'v4:5', 'h7:2'],
+      items: { E: '2,7', $: '3,0' },
+      furniture: ['plant 5,3'],
       guards: [
-        { at: [2, 3], dir: 'r', spin: ['r', 'r', 'r', 'l', 'l', 'l'] },
+        { at: [0, 2], dir: 'r' },
       ],
     },
     {
@@ -72,34 +94,50 @@
       ],
       open: ['h2:1', 'v4:3', 'v2:6', 'h7:2'],
       items: { E: '2,7', $: '1,0' },
-      furniture: [],
+      furniture: ['wardrobe 0,4'],
       guards: [
-        { at: [0, 5], dir: 'u' },
-        { at: [4, 3], dir: 'r', spin: ['r', 'r', 'r', 'd', 'd', 'd'] },
+        { at: [5, 1], dir: 'l' },
       ],
     },
     {
-      name: 'East Wing', par: 55,
+      name: 'Courtyard', par: 30,
       plan: [
-        '..VVV.',
-        'AAcccc',
-        'AAc..c',
+        '.VVVV.',
         'cccccc',
         'cccccc',
-        'c..cBB',
+        'c.cc.c',
+        'cccccc',
         'cccccc',
         '.LLL..',
       ],
-      open: ['h1:3', 'v2:1', 'v4:5', 'h7:2'],
-      items: { E: '2,7', $: '3,0' },
-      furniture: ['plant 2,4'],
+      open: ['h1:2', 'h6:2'],
+      items: { E: '2,6', $: '2,0' },
+      furniture: ['plant 3,1', 'bookshelf 2,3', 'plant 0,3'],
       guards: [
-        { at: [5, 5], dir: 'l' },
-        { at: [1, 1], dir: 'r', spin: ['r', 'r', 'r', 'd', 'd', 'd'] },
+        { at: [2, 1], dir: 'd' },
       ],
     },
     {
-      name: 'Blind Corner', par: 45,
+      name: 'Reception', par: 40,
+      plan: [
+        '..VV..',
+        'AAccBB',
+        'AAccBB',
+        'cccccc',
+        'c..c.c',
+        'cccccc',
+        '.LLL..',
+      ],
+      open: ['h1:2', 'h3:0', 'h3:5', 'h6:2'],
+      items: { E: '2,6', $: '2,0' },
+      furniture: [],
+      guards: [
+        { at: [2, 1], dir: 'd' },
+        { at: [5, 5], dir: 'l' },
+      ],
+    },
+    {
+      name: 'Night Shift', par: 50,
       plan: [
         '...VVV',
         'AAcccc',
@@ -113,14 +151,14 @@
       ],
       open: ['h1:4', 'v2:1', 'v4:4', 'v2:7', 'h8:2'],
       items: { E: '2,8', $: '4,0' },
-      furniture: [],
+      furniture: ['wardrobe 5,1'],
       guards: [
-        { at: [2, 1], dir: 'l', spin: ['l', 'l', 'l', 'd', 'd', 'd'] },
-        { at: [5, 7], dir: 'l', route: [[0, 5]] },
+        { at: [5, 5], dir: 'u' },
+        { at: [0, 3], dir: 'r' },
       ],
     },
     {
-      name: 'Night Shift', par: 55,
+      name: 'Archive', par: 65,
       plan: [
         'VVV....',
         'VVVcccc',
@@ -134,60 +172,14 @@
       ],
       open: ['h2:1', 'v2:5', 'v5:5', 'h8:3'],
       items: { E: '3,8', $: '0,0' },
-      furniture: [],
+      furniture: ['plant 3,4'],
       guards: [
-        { at: [1, 0], dir: 'd' },
-        { at: [6, 6], dir: 'l' },
+        { at: [2, 0], dir: 'd' },
+        { at: [6, 6], dir: 'u' },
       ],
     },
     {
-      name: 'The Bank', par: 50,
-      plan: [
-        '..VVV..',
-        'AAcccBB',
-        'AAc.cBB',
-        'ccccccc',
-        'c..c..c',
-        'c..c..c',
-        'ccccccc',
-        'GGc.cFF',
-        'GGcccFF',
-        '..LLL..',
-      ],
-      open: ['h1:3', 'v2:1', 'v5:1', 'v2:7', 'v5:8', 'h9:3'],
-      items: { E: '3,9', $: '3,0' },
-      furniture: [],
-      guards: [
-        { at: [0, 8], dir: 'u' },
-        { at: [3, 3], dir: 'l', spin: ['l', 'l', 'l', 'r', 'r', 'r'] },
-        { at: [5, 1], dir: 'd', spin: ['d', 'd', 'd', 'r', 'r', 'r'] },
-      ],
-    },
-    {
-      name: 'The Gallery', par: 60,
-      plan: [
-        '....VVV',
-        'AAccccc',
-        'AAc..cc',
-        'ccccccc',
-        'c..cc.c',
-        'c..cc.c',
-        'ccccccc',
-        'BBc..cc',
-        'BBccccc',
-        '..LLL..',
-      ],
-      open: ['h1:5', 'v2:1', 'v2:7', 'h9:3'],
-      items: { E: '3,9', $: '6,0' },
-      furniture: ['plant 3,4', 'plant 4,5'],
-      guards: [
-        { at: [5, 0], dir: 'd' },
-        { at: [3, 1], dir: 'l', spin: ['l', 'l', 'l', 'r', 'r', 'r'] },
-        { at: [0, 8], dir: 'u' },
-      ],
-    },
-    {
-      name: 'Mailroom', par: 60,
+      name: 'Mailroom', par: 70,
       plan: [
         '..VVV..',
         'AAcccBB',
@@ -202,15 +194,36 @@
       ],
       open: ['h1:3', 'v2:1', 'v5:1', 'v2:6', 'v5:7', 'h9:3'],
       items: { E: '3,9', $: '3,0' },
-      furniture: [],
+      furniture: ['plant 4,2', 'plant 6,2'],
       guards: [
-        { at: [6, 8], dir: 'l' },
-        { at: [4, 1], dir: 'l', spin: ['l', 'l', 'l', 'd', 'd', 'd'] },
-        { at: [2, 3], dir: 'u', spin: ['u', 'u', 'u', 'l', 'l', 'l'] },
+        { at: [0, 3], dir: 'r' },
+        { at: [6, 5], dir: 'u' },
       ],
     },
     {
-      name: 'Boardroom', par: 70,
+      name: 'The Bank', par: 75,
+      plan: [
+        '..VVV..',
+        'AAcccBB',
+        'AAc.cBB',
+        'ccccccc',
+        'c..c..c',
+        'c..c..c',
+        'ccccccc',
+        'GGc.cFF',
+        'GGcccFF',
+        '..LLL..',
+      ],
+      open: ['h1:3', 'v2:1', 'v5:1', 'v2:7', 'v5:8', 'h9:3'],
+      items: { E: '3,9', $: '3,0' },
+      furniture: ['plant 4,2', 'wardrobe 0,6'],
+      guards: [
+        { at: [1, 6], dir: 'r' },
+        { at: [4, 3], dir: 'r', route: [[6, 2]] },
+      ],
+    },
+    {
+      name: 'Boardroom', par: 100,
       plan: [
         'VVV....',
         'VVVcccc',
@@ -228,13 +241,13 @@
       items: { E: '3,10', $: '0,0' },
       furniture: [],
       guards: [
-        { at: [0, 7], dir: 'r' },
-        { at: [6, 8], dir: 'u' },
-        { at: [2, 1], dir: 'l' },
+        { at: [6, 1], dir: 'd' },
+        { at: [0, 9], dir: 'r' },
+        { at: [0, 1], dir: 'r' },
       ],
     },
     {
-      name: 'Server Hall', par: 90,
+      name: 'Server Hall', par: 70,
       plan: [
         '..VVV..',
         'AAcccBB',
@@ -250,39 +263,15 @@
       ],
       open: ['h1:3', 'v2:1', 'v5:1', 'v2:7', 'v5:7', 'h10:3'],
       items: { E: '3,10', $: '3,0' },
-      furniture: [],
+      furniture: ['bookshelf 3,6', 'plant 4,3'],
       guards: [
-        { at: [2, 3], dir: 'u', spin: ['u', 'u', 'u', 'd', 'd', 'd'] },
-        { at: [1, 6], dir: 'r', spin: ['r', 'r', 'r', 'l', 'l', 'l'] },
-        { at: [4, 5], dir: 'u', spin: ['u', 'u', 'u', 'd', 'd', 'd'] },
+        { at: [6, 9], dir: 'l' },
+        { at: [0, 7], dir: 'r' },
+        { at: [6, 5], dir: 'l', route: [[0, 5]] },
       ],
     },
     {
-      name: 'Warehouse', par: 65,
-      plan: [
-        'VVV....',
-        'VVVcccc',
-        'ccccccc',
-        'c.ccc.c',
-        'c.ccc.c',
-        'ccccccc',
-        'c.ccc.c',
-        'c.ccc.c',
-        'ccccccc',
-        'DDcccGG',
-        '..LLL..',
-      ],
-      open: ['h2:1', 'v2:9', 'v5:9', 'h10:3'],
-      items: { E: '3,10', $: '0,0' },
-      furniture: ['bookshelf 3,3', 'bookshelf 3,7'],
-      guards: [
-        { at: [0, 5], dir: 'u', spin: ['u', 'u', 'u', 'r', 'r', 'r'] },
-        { at: [0, 9], dir: 'r' },
-        { at: [2, 4], dir: 'r', spin: ['r', 'r', 'r', 'd', 'd', 'd'] },
-      ],
-    },
-    {
-      name: 'Headquarters', par: 70,
+      name: 'Headquarters', par: 95,
       plan: [
         '..VVV..',
         'AAcccBB',
@@ -299,12 +288,12 @@
       ],
       open: ['h1:3', 'v2:1', 'v5:1', 'v2:6', 'v5:6', 'v2:10', 'v5:10', 'h11:3'],
       items: { E: '3,11', $: '3,0' },
-      furniture: [],
+      furniture: ['wardrobe 0,10', 'bookshelf 6,1'],
       guards: [
-        { at: [5, 8], dir: 'l', spin: ['l', 'l', 'l', 'r', 'r', 'r'] },
-        { at: [0, 5], dir: 'r' },
-        { at: [2, 1], dir: 'r', spin: ['r', 'r', 'r', 'l', 'l', 'l'] },
-        { at: [0, 10], dir: 'r' },
+        { at: [0, 1], dir: 'r' },
+        { at: [5, 1], dir: 'l' },
+        { at: [6, 10], dir: 'l' },
+        { at: [6, 3], dir: 'l' },
       ],
     },
     {

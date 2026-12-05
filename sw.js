@@ -1,6 +1,6 @@
 /* SNEAK – offline support. Network first, never cache first; the cache is only for offline.
  * bump.sh rewrites CACHE on every commit, so the browser sees a new worker. */
-const CACHE = 'sneak-1796473654';
+const CACHE = 'sneak-1796496490';
 const PREFIX = 'sneak-'; // never touch caches of other sites on the same origin
 const FILES = [
   './', 'index.html', 'update.js', 'css/style.css', 'manifest.webmanifest',
