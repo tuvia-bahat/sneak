@@ -303,35 +303,18 @@
     g.dir = dirToward(g, s.x, s.y);
   }
 
-  /* Direct sightings, then the chain reaction between guards in eye contact. */
+  /* A guard is alerted only by what he sees himself; guards do not tell each other. */
   function detect(L, s, phase, events) {
-    const watching = new Set();
     for (const g of s.guards) {
       if (g.alive && sees(L, s, g, s.x, s.y)) {
         alertGuard(s, g, phase, events);
         track(s, g);
-        watching.add(g.id);
       } else if (g.alive && g.watching) {
         // The player just left his view. If that was one step on from where he was
         // last seen, the guard saw which way it went.
         g.watching = false;
         const oneStep = Math.abs(s.x - g.seen[0]) + Math.abs(s.y - g.seen[1]) === 1;
         if (phase === 'player' && oneStep) g.lead = [s.x, s.y];
-      }
-    }
-    let grew = watching.size > 0;
-    while (grew) {
-      grew = false;
-      for (const b of s.guards) {
-        if (!b.alive || watching.has(b.id)) continue;
-        const noticed = s.guards.some((a) => watching.has(a.id) && sees(L, s, a, b.x, b.y));
-        if (!noticed) continue;
-        if (!ORDER.some((dir) => sees(L, s, b, s.x, s.y, dir))) continue;
-        alertGuard(s, b, phase, events);
-        track(s, b);
-        watching.add(b.id);
-        events.push({ type: 'chain', id: b.id });
-        grew = true;
       }
     }
   }
@@ -621,16 +604,16 @@
     return { state: s, events, mid };
   }
 
-  /* Map of cell index -> 1 (watched) or 2 (watched by an alerted guard). */
+  /* Map of cell index -> how many guards watch it: calm ones + 16 * alerted ones. */
   function visibleTiles(L, s, onlyId) {
     const out = new Uint8Array(L.w * L.h);
     for (const g of s.guards) {
       if (!g.alive || (onlyId && g.id !== onlyId)) continue;
-      const level = g.mode === 'alert' ? 2 : 1;
+      const one = g.mode === 'alert' ? 16 : 1;
       for (let y = 0; y < L.h; y++) {
         for (let x = 0; x < L.w; x++) {
           if (!inside(L, x, y) || opaque(L, x, y)) continue;
-          if (sees(L, s, g, x, y)) out[y * L.w + x] = Math.max(out[y * L.w + x], level);
+          if (sees(L, s, g, x, y)) out[y * L.w + x] += one;
         }
       }
     }

@@ -20,6 +20,7 @@
   const DOOR_H = 0.74;   // doors stand taller than the walls: nobody sees through them
   const FRAME = ['#6b778c', '#4d586c', '#3a4354'];
   const WT = 0.05; // half thickness of a wall
+  const JAMB = 0.14;   // how much wall stays on each side of a doorway
 
   const E = root.SNEAK.engine;
   const FONT = '"Segoe UI", Rubik, system-ui, sans-serif';
@@ -32,8 +33,9 @@
   };
   const themeOf = () => THEME;
 
-  const LIT = '#d6c795';   // only a little apart from the floor: warmer and slightly lighter
-  const DANGER = '#d9938d';
+  // one see-through layer per watching guard, so tiles watched by several come out stronger
+  const LIT = 'rgba(255, 213, 90, 0.46)';   // a single layer is only a little apart from the floor
+  const DANGER = 'rgba(232, 92, 80, 0.5)';  // the same for a guard who is after you
   const GOLD = '#ffbe3d';
   const CORAL = '#e5453b';
   const EXIT = '#2fbf8f';
@@ -206,8 +208,10 @@
       if (!L.rooms[i]) continue;
       const x = i % L.w, y = Math.floor(i / L.w);
       plate(c, x, y, x + 1, y + 1, 0, theme.grout, theme.grout, 0.8);
-      const fill = tiles[i] === 2 ? DANGER : tiles[i] ? LIT : theme.floor;
-      plate(c, x + 0.025, y + 0.025, x + 0.975, y + 0.975, 0, fill);
+      const face = [x + 0.025, y + 0.025, x + 0.975, y + 0.975, 0];
+      plate(c, ...face, theme.floor);
+      for (let k = tiles[i] & 15; k > 0; k--) plate(c, ...face, LIT);
+      for (let k = tiles[i] >> 4; k > 0; k--) plate(c, ...face, DANGER);
     }
   }
 
@@ -249,6 +253,29 @@
     return cores;
   }
 
+  /* A way from one room into another is a doorway in a wall that carries on. */
+  function doorwaysOf(L) {
+    const list = [];
+    for (let y = 0; y < L.h; y++) {
+      for (let x = 0; x < L.w; x++) {
+        const here = roomAt(L, x, y);
+        if (!here) continue;
+        for (const [dir, alongU, other] of [['u', true, roomAt(L, x, y - 1)], ['l', false, roomAt(L, x - 1, y)]]) {
+          if (other && other !== here && !E.edgeAt(L, x, y, dir)) list.push({ x, y, alongU });
+        }
+      }
+    }
+    return list;
+  }
+
+  /* The floor strip lying in each doorway. */
+  function drawSills(c, L, theme) {
+    for (const { x, y, alongU } of doorwaysOf(L)) {
+      if (alongU) plate(c, x + JAMB, y - WT, x + 1 - JAMB, y + WT, 0.005, theme.grout);
+      else plate(c, x - WT, y + JAMB, x + WT, y + 1 - JAMB, 0.005, theme.grout);
+    }
+  }
+
   /* Scenery never changes during a turn: build its list once per level. */
   const scenery = new WeakMap();
 
@@ -273,6 +300,18 @@
         ? { u0: e.x + WT, v0: e.y - WT, u1: e.x + 1 - WT, v1: e.y + WT }
         : { u0: e.x - WT, v0: e.y + WT, u1: e.x + WT, v1: e.y + 1 - WT };
       list.push({ ...box, edge: e });
+    }
+    for (const { x, y, alongU } of doorwaysOf(L)) {
+      posts.add(`${x},${y}`);
+      posts.add(alongU ? `${x + 1},${y}` : `${x},${y + 1}`);
+      for (const from of [WT, 1 - WT - JAMB]) {
+        list.push({
+          ...(alongU
+            ? { u0: x + from, v0: y - WT, u1: x + from + JAMB, v1: y + WT }
+            : { u0: x - WT, v0: y + from, u1: x + WT, v1: y + from + JAMB }),
+          post: true,
+        });
+      }
     }
     // a plain wall post would poke through a gate post standing on the same corner
     for (const item of list.filter((o) => o.gatePost)) {
@@ -710,6 +749,7 @@
 
     drawSlab(c, L, theme);
     drawTiles(c, L, theme, tiles);
+    drawSills(c, L, theme);
     for (const gate of gatesOf(L)) drawStep(c, gate, next.loot);
 
     // places you can tap right now

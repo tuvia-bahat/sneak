@@ -4,3 +4,4 @@ tools/design.js
 tools/verify.html
 tools/verify-worker.js
 tools/sound.js
+tools/walls.js

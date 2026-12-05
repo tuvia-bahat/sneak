@@ -15,7 +15,7 @@
 
   /* ---------- progress ---------- */
   // kept by level name, so that adding or moving levels never hands out stars for one not played
-  const STORE = 'sneak.progress.part1.v6';
+  const STORE = 'sneak.progress.part1.v7';
   const read = (key) => {
     try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
   };
@@ -133,11 +133,11 @@
     <li>Tap a neighbouring tile to move. Press Wait to stay where you are.</li>
     <li>Reach the safe, take the loot, leave the way you came.</li>
     <li>Open the safe by tapping it from the next tile.</li>
-    <li><b style="color:#a56a00">Lit</b> tiles are watched. A guard sees everything ahead and beside him that no wall or tall object hides.</li>
-    <li>A guard who spots you shows <b style="color:var(--coral)">!</b> and walks to where he last saw you, then goes back.</li>
-    <li>Guards in eye contact alert each other.</li>
+    <li><b style="color:#a56a00">Lit</b> tiles are watched. A guard sees everything ahead and beside him that no wall or tall object hides. A stronger colour means more than one guard.</li>
+    <li>Only a guard who sees you himself comes after you.</li>
+    <li>He shows <b style="color:var(--coral)">!</b> and walks to the last tile where he saw you. If he saw you step away from it, he follows that one step.</li>
+    <li>Nobody there? He shows <b style="color:#a56a00">?</b> and walks back to his post.</li>
     <li>Drag to look around, pinch or scroll to zoom.</li>
-    <li>A guard who loses you walks to where he last saw you, then follows the way you went.</li>
     <li>Keyboard: arrows / WASD move, Space waits, Z undoes, R restarts.</li>
   </ul>`;
 
