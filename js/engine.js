@@ -431,14 +431,6 @@
     s.opened.sort((a, b) => a - b);
   }
 
-  /* A patrolling guard never stands staring at a wall, a shut door or a piece of
-   * furniture: he turns to where he will walk next as soon as he gets there. */
-  function lookOnward(L, s, g) {
-    if (clear(L, g.x, g.y, g.dir) && !opaque(L, g.x + DIRS[g.dir][0], g.y + DIRS[g.dir][1])) return;
-    const step = nextStep(L, s, g, g.route[g.wp][0], g.route[g.wp][1]);
-    if (step) g.dir = step.d;
-  }
-
   function guardTurn(L, s, g, events, passed) {
     if (g.mode === 'alert') {
       if (g.fresh) { g.fresh = false; return; }
@@ -488,8 +480,7 @@
       g.home = null;
       g.seen = null;
       g.lead = null;
-      if (g.route) lookOnward(L, s, g);
-      else g.dir = hd;
+      if (!g.route) g.dir = hd;
       return;
     }
     if (g.route) {
@@ -504,7 +495,6 @@
       }
       if (step) moveGuard(L, s, g, step, events, passed);
       if (g.x === g.route[g.wp][0] && g.y === g.route[g.wp][1]) g.wp = (g.wp + 1) % g.route.length;
-      lookOnward(L, s, g);
     } else if (g.spin) {
       g.si = (g.si + 1) % g.spin.length;
       g.dir = g.spin[g.si];
