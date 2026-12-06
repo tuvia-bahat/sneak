@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SNEAK level editor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background:#1a2033; color:#ece8df; font:15px "Segoe UI", system-ui, sans-serif; display:flex; height:100vh; }
+  #col { flex:1; min-width:0; display:flex; flex-direction:column; }
+  aside { width:210px; flex:none; background:#141a2b; padding:10px 8px; overflow-y:auto; }
+  aside h3 { margin:2px 6px 8px; font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:rgba(236,232,223,.55); font-weight:600; }
+  .lv { display:flex; align-items:center; gap:2px; border-radius:8px; padding:2px 2px 2px 8px; }
+  .lv.cur { background:#2f395a; }
+  .lv .n { width:22px; color:rgba(236,232,223,.5); font-variant-numeric:tabular-nums; }
+  .lv .t { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; background:none; padding:6px 4px; text-align:left; }
+  .lv .t:hover { background:#3a4670; }
+  .lv .m { padding:2px 5px; background:none; opacity:.5; font-size:12px; }
+  .lv .m:hover { opacity:1; background:#3a4670; }
+  .empty { color:rgba(236,232,223,.5); padding:4px 8px; font-size:13px; }
+  .bar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:10px 14px; }
+  button { font:inherit; color:inherit; background:#2f395a; border:0; border-radius:8px; padding:8px 14px; cursor:pointer; }
+  button:hover { background:#3a4670; }
+  button:disabled { opacity:.35; cursor:default; }
+  button.on, button.go { background:#ff7a3d; color:#141a2b; font-weight:600; }
+  .grow { flex:1; }
+  #hint { padding:0 14px 8px; color:rgba(236,232,223,.6); min-height:24px; }
+  #view { flex:1; min-height:0; margin:0 14px; border-radius:10px; background:#e7ebf3; cursor:crosshair; touch-action:none; width:calc(100% - 28px); }
+  #msg { color:rgba(236,232,223,.8); }
+</style>
+</head>
+<body>
+<aside><h3>Saved levels</h3><div id="list"></div></aside>
+<div id="col">
+<div class="bar" id="tools"></div>
+<div id="hint"></div>
+<canvas id="view"></canvas>
+<div class="bar">
+  <button id="watch" disabled>Watch guards</button>
+  <button class="go" id="solve">Find the fastest solution</button>
+  <button id="play" disabled>Play</button>
+  <span id="msg"></span>
+  <span class="grow"></span>
+  <button class="go" id="save">Save level</button>
+  <button id="copy">Copy level</button>
+  <button id="copyall">Copy all levels</button>
+  <button id="clear">New</button>
+</div>
+</div>
+<script src="../js/engine.js"></script>
+<script src="../js/render.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>

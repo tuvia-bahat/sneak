@@ -18,29 +18,60 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         ".webmanifest": "application/manifest+json",
     }
 
+    def reply(self, code, text="", kind="text/plain"):
+        data = text.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def saved_names(self):
+        """Saved levels in the order the editor keeps them (tools/saved/_order.json)."""
+        folder = ROOT / "tools" / "saved"
+        have = sorted(p.stem for p in folder.glob("*.json") if not p.stem.startswith("_")) if folder.exists() else []
+        try:
+            order = json.loads((folder / "_order.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            order = []
+        return [n for n in order if n in have] + [n for n in have if n not in order]
+
+    def do_GET(self):
+        if urllib.parse.urlparse(self.path).path == "/levels":
+            self.reply(200, json.dumps(self.saved_names()), "application/json")
+        else:
+            super().do_GET()
+
     def do_POST(self):
-        """The level editor saves levels here: POST /save?name=... with a JSON body."""
+        """The level editor saves here: /save?name=..., /order, /delete?name=... (JSON body)."""
         url = urllib.parse.urlparse(self.path)
         length = int(self.headers.get("Content-Length") or 0)
-        ok = (url.path == "/save" and self.headers.get("X-Sneak") == "editor" and 0 < length < 200_000)
-        if not ok:
-            self.send_error(403)
-            return
+        if self.headers.get("X-Sneak") != "editor" or not 0 <= length < 200_000:
+            return self.send_error(403)
+        clean = lambda n: re.sub(r"[^A-Za-z0-9 _-]", "", n).strip()[:40]
+        name = clean(urllib.parse.parse_qs(url.query).get("name", ["level"])[0]) or "level"
+        folder = ROOT / "tools" / "saved"
         try:
             body = self.rfile.read(length)
-            json.loads(body)
-            name = urllib.parse.parse_qs(url.query).get("name", ["level"])[0]
-            name = re.sub(r"[^A-Za-z0-9 _-]", "", name).strip()[:40] or "level"
-            folder = ROOT / "tools" / "saved"
             folder.mkdir(exist_ok=True)
-            (folder / f"{name}.json").write_bytes(body)
+            if url.path == "/save":
+                json.loads(body)
+                (folder / f"{name}.json").write_bytes(body)
+                order = self.saved_names()
+                if name not in order:
+                    order.append(name)
+                (folder / "_order.json").write_text(json.dumps(order), encoding="utf-8")
+                return self.reply(200, f"tools/saved/{name}.json")
+            if url.path == "/order":
+                names = [clean(n) for n in json.loads(body) if isinstance(n, str)]
+                (folder / "_order.json").write_text(json.dumps(names), encoding="utf-8")
+                return self.reply(200, "ok")
+            if url.path == "/delete":
+                (folder / f"{name}.json").unlink(missing_ok=True)
+                return self.reply(200, "ok")
         except (ValueError, OSError):
-            self.send_error(400)
-            return
-        self.send_response(200)
-        self.send_header("Content-Type", "text/plain")
-        self.end_headers()
-        self.wfile.write(f"tools/saved/{name}.json".encode())
+            return self.send_error(400)
+        self.send_error(404)
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
