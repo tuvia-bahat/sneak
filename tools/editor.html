@@ -29,6 +29,9 @@
   #picker { padding:0 14px 8px; display:flex; gap:6px; align-items:center; color:rgba(236,232,223,.7); }
   #picker:empty { display:none; }
   #picker button { padding:4px 11px; }
+  #pad { display:flex; gap:6px; justify-content:center; padding:8px 14px 0; }
+  #pad[hidden] { display:none; }
+  #pad button { min-width:48px; }
   #msg { color:rgba(236,232,223,.8); }
 </style>
 </head>
@@ -39,7 +42,12 @@
 <div id="hint"></div>
 <div id="picker"></div>
 <canvas id="view"></canvas>
+<div id="pad" hidden>
+  <button data-a="l" title="Left">◀</button><button data-a="u" title="Up">▲</button><button data-a="d" title="Down">▼</button><button data-a="r" title="Right">▶</button>
+  <button data-a="wait" title="Wait a turn">Wait</button><button data-a="undo" title="Undo a turn">Undo</button><button data-a="restart" title="Start again">Restart</button>
+</div>
 <div class="bar">
+  <button id="mine">Play it myself</button>
   <button id="watch" disabled>Watch guards</button>
   <button class="go" id="solve">Find the fastest solution</button>
   <button id="play" disabled>Play</button>

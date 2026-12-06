@@ -12,7 +12,7 @@
 
   const view = $('#view'), vctx = view.getContext('2d');
   const cam = { x: 0, y: 0, zoom: 1 };
-  let L = null, sol = null, cur = null, cursor = 0, anim = null, playing = false, watching = false;
+  let L = null, sol = null, cur = null, cursor = 0, anim = null, playing = false, watching = false, mine = false;
 
   /* ---------- the model ---------- */
   let M;
@@ -274,7 +274,7 @@
       if (!M.floor[idx(x, y)]) diamond(x, y, 0.04, 'rgba(120,130,160,.10)', 'rgba(90,100,130,.55)', 1.2);
     }
     c.setLineDash([]);
-    if (anim || playing || (cursor > 0)) return;
+    if (anim || playing || mine || (cursor > 0)) return;
     // routes show only while building one: the chosen guard's tiles are coloured
     if (tool === 'route' || tool === 'guard') M.guards.forEach((g, i) => { if (i === sel) diamond(g.x, g.y, 0.06, 'rgba(255,122,61,.22)', '#ff7a3d', 3); });
     if (tool === 'route') {
@@ -306,6 +306,7 @@
     return { fu, fv, x: Math.floor(fu), y: Math.floor(fv) };
   };
   view.addEventListener('pointerdown', (e) => {
+    if (mine) return;
     const t = tileOf(e);
     view.setPointerCapture(e.pointerId);
     if (tool === 'floor') {
@@ -378,6 +379,7 @@
   /* ---------- the model changed ---------- */
   let worker = null;
   function changed() {
+    if (mine) { mine = false; $('#pad').hidden = true; $('#mine').textContent = 'Play it myself'; $('#mine').classList.remove('on'); }
     const wasWatching = watching;
     watching = false;
     sel = Math.min(sel, M.guards.length - 1);
@@ -424,11 +426,12 @@
     $('#watch').textContent = 'Watch guards';
     $('#msg').textContent = 'Ready. Press "Find the fastest solution".';
   }
-  $('#watch').onclick = () => { if (watching) stopWatch(); else if (L && M.guards.length) startWatch(); };
+  $('#watch').onclick = () => { if (mine) setMine(false); if (watching) stopWatch(); else if (L && M.guards.length) startWatch(); };
 
   /* ---------- solver ---------- */
   function stopSolver() { if (worker) { worker.terminate(); worker = null; } $('#solve').textContent = 'Find the fastest solution'; }
   $('#solve').onclick = () => {
+    if (mine) setMine(false);
     if (worker) { stopSolver(); $('#msg').textContent = 'Stopped.'; return; }
     stopWatch();
     if (!L || !M.E || !M.S) return;
@@ -486,6 +489,32 @@
     anim = { start: performance.now() };
   }
 
+  /* ---------- playing it yourself ---------- */
+  function setMine(on) {
+    if (on && (!L || !M.E || !M.S)) { $('#msg').textContent = 'Place the entrance and the safe first.'; return; }
+    stopWatch(); stopSolver();
+    mine = on; $('#pad').hidden = !on;
+    $('#mine').textContent = on ? 'Back to editing' : 'Play it myself';
+    $('#mine').classList.toggle('on', on);
+    cur = { states: [E.initialState(L)], results: [] }; cursor = 0; anim = null; playing = false;
+    if (!on) $('#msg').textContent = 'Ready. Press "Find the fastest solution".';
+  }
+  const act = (a) => { if (!mine) return; startTurn(a); };
+  function undoMine() { if (cur && cursor > 0 && !anim) { cursor--; cur = { states: cur.states.slice(0, cursor + 1), results: cur.results.slice(0, cursor) }; } }
+  $('#mine').onclick = () => setMine(!mine);
+  $('#pad').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.a === 'undo') undoMine(); else if (b.dataset.a === 'restart') setMine(true); else act(b.dataset.a);
+  };
+  function mineMsg() {
+    if (!mine || !cur) return;
+    const s = cur.states[cursor];
+    $('#msg').textContent = s.status === 'caught' ? 'Caught! Undo a turn (Backspace) or restart.'
+      : s.status === 'won' ? `Out with the loot in ${s.turns} turns.`
+      : s.started ? `Turn ${s.turns}. Arrows or WASD to move, space to wait, Backspace to undo.`
+      : 'Wait as long as you like (space): the count starts with your first move.';
+  }
+
   $('#play').onclick = () => {
     if (!sol) return;
     stopWatch();
@@ -538,7 +567,7 @@
   }
   const syncLoop = syncPicker;
   function frame(now) {
-    fitView(); syncLoop();
+    fitView(); syncLoop(); mineMsg();
     if (!L || !cur) {
       vctx.setTransform(1, 0, 0, 1, 0, 0);
       vctx.clearRect(0, 0, view.width, view.height);
