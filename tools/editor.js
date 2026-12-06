@@ -100,7 +100,7 @@
     ['safe', 'Safe', 'Click a floor tile for the loot.'],
     ['furniture', 'Furniture', 'Click to place the chosen piece, click it again to remove. It blocks walking and sight.'],
     ['guard', 'Guard', 'Click a free tile to add a guard. Click a guard to select him; click again to turn him.'],
-    ['route', 'Patrol route', 'Select a guard, then click the tiles he walks to, in order. At the end he walks back the same way; click his own tile last to make the round a loop. Click the last stop to take it away.'],
+    ['route', 'Patrol route', 'Click a guard to open his route, then click the tiles he walks to, in order. He walks back the same way at the end, or use "Close the loop". Click the last stop to take it away. Click the guard again to put his route away and pick another guard.'],
     ['erase', 'Erase', 'Click a tile to remove what is on it (guard, furniture, entrance, safe).'],
   ];
   let tool = 'floor', sel = -1;
@@ -144,7 +144,10 @@
       if (g >= 0) { if (sel === g) M.guards[g].dir = TURN[(TURN.indexOf(M.guards[g].dir) + 1) % 4]; sel = g; }
       else { clearTile(x, y); M.guards.push({ x, y, dir: 'd', route: [] }); sel = M.guards.length - 1; }
     } else if (tool === 'route') {
-      if (sel < 0) { const g = guardAt(x, y); if (g >= 0) sel = g; return; }
+      // a guard's tile only picks the guard: click him to open his route, click him again to close it
+      const at = guardAt(x, y);
+      if (at >= 0) { sel = at === sel ? -1 : at; return; }
+      if (sel < 0) return;
       const g = M.guards[sel], last = g.route[g.route.length - 1];
       if (last && last[0] === x && last[1] === y) g.route.pop();
       else if (furnAt(x, y) < 0) g.route.push([x, y]);
@@ -437,8 +440,24 @@
     }
   }
 
+  window.SNEAK_EDITOR = { clickTile, setTool: (t) => { tool = t; }, get sel() { return sel; }, get M() { return M; } }; // for checking
+  /* the loop button: only while a guard's route is open */
+  function syncLoop() {
+    const b = $('#loopbtn'), g = tool === 'route' && sel >= 0 ? M.guards[sel] : null;
+    const show = !!g && g.route.length > 0;
+    b.hidden = !show;
+    if (!show) return;
+    const last = g.route[g.route.length - 1], closed = last[0] === g.x && last[1] === g.y;
+    b.textContent = closed ? 'Open the loop' : 'Close the loop';
+  }
+  $('#loopbtn').onclick = () => {
+    const g = M.guards[sel]; if (!g || !g.route.length) return;
+    const last = g.route[g.route.length - 1];
+    if (last[0] === g.x && last[1] === g.y) g.route.pop(); else g.route.push([g.x, g.y]);
+    changed();
+  };
   function frame(now) {
-    fitView();
+    fitView(); syncLoop();
     if (!L || !cur) {
       vctx.setTransform(1, 0, 0, 1, 0, 0);
       vctx.clearRect(0, 0, view.width, view.height);
