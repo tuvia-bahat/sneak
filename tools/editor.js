@@ -470,21 +470,60 @@
   requestAnimationFrame(frame);
 
   $('#clear').onclick = () => { if (confirm('Start a new empty level?')) { M = blank(12, 12); sel = -1; changed(); } };
-  /* ---------- saved levels: kept in this browser (localStorage) ---------- */
-  const KEY = 'sneak.editor.levels';
+  /* ---------- saved levels: kept in the repository itself (editor-levels.json) ----------
+   * Reading needs nothing. Writing needs a GitHub token, asked for once and kept only in this browser. */
+  const API = 'https://api.github.com/repos/tuvia-bahat/sneak/contents/editor-levels.json';
+  const CACHE = 'sneak.editor.levels', TOKEN = 'sneak.editor.token';
+  const say = (t) => { $('#msg').textContent = t; };
   let store = { order: [], defs: {} };
-  try { const t = JSON.parse(localStorage.getItem(KEY)); if (t && t.defs && t.order) store = t; } catch (e) { /* ignore */ }
-  const persist = () => localStorage.setItem(KEY, JSON.stringify(store));
+  try { const t = JSON.parse(localStorage.getItem(CACHE)); if (t && t.defs && t.order) store = t; } catch (e) { /* ignore */ }
   let names = store.order;
+  const b64d = (b) => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g, '')), (c) => c.charCodeAt(0)));
+  const b64e = (t) => { let r = ''; new TextEncoder().encode(t).forEach((c) => { r += String.fromCharCode(c); }); return btoa(r); };
+  const head = () => { const t = localStorage.getItem(TOKEN); return { Accept: 'application/vnd.github+json', ...(t ? { Authorization: 'Bearer ' + t } : {}) }; };
+  async function pull() {
+    const r = await fetch(API + '?ref=main&t=' + Date.now(), { headers: head(), cache: 'no-store' });
+    if (r.status === 404) return { st: { order: [], defs: {} }, sha: null };
+    if (!r.ok) throw new Error('GitHub said ' + r.status);
+    const j = await r.json(), t = JSON.parse(b64d(j.content));
+    return { st: { order: t.order || [], defs: t.defs || {} }, sha: j.sha };
+  }
+  function adopt(st) {
+    store = st; names = st.order;
+    localStorage.setItem(CACHE, JSON.stringify(st));
+    paintList();
+  }
+  function load() {
+    pull().then((r) => adopt(r.st)).catch((e) => say('Could not reach GitHub (' + e.message + '); showing the last copy.'));
+  }
+  /* change the saved file: fetch the latest, apply the change, write it back */
+  async function update(change, done, label) {
+    let token = localStorage.getItem(TOKEN);
+    if (!token) {
+      token = (prompt('To save to GitHub, paste your token once (it stays only in this browser):') || '').trim();
+      if (!token) { say('Not saved: no token.'); return false; }
+      localStorage.setItem(TOKEN, token);
+    }
+    say('Saving…');
+    try {
+      const { st, sha } = await pull();
+      change(st);
+      const r = await fetch(API, {
+        method: 'PUT', headers: head(),
+        body: JSON.stringify({ message: 'Editor: ' + label, branch: 'main', content: b64e(JSON.stringify(st, null, 1)), ...(sha ? { sha } : {}) }),
+      });
+      if (r.status === 401 || r.status === 403 || r.status === 404) { localStorage.removeItem(TOKEN); throw new Error('GitHub refused the token. Press save to try a new one'); }
+      if (!r.ok) throw new Error('GitHub said ' + r.status);
+      adopt(st); say(done);
+      return true;
+    } catch (e) { say('Could not save: ' + e.message); load(); return false; }
+  }
   $('#save').onclick = () => {
     const name = prompt('Name for this level:', M.name || 'My level');
     if (!name) return;
     M.name = name;
-    store.defs[name] = toDef();
-    if (!store.order.includes(name)) store.order.push(name);
-    persist(); names = store.order;
-    $('#msg').textContent = 'Saved: ' + name;
-    paintList();
+    const def = toDef();
+    update((st) => { st.defs[name] = def; if (!st.order.includes(name)) st.order.push(name); }, 'Saved to GitHub: ' + name, 'save ' + name);
   };
   function refreshList() { names = store.order; paintList(); }
   function paintList() {
@@ -499,7 +538,7 @@
         mk('▲', 'Move up (a lower number)', () => move(i, -1), 'm'), mk('▼', 'Move down', () => move(i, 1), 'm'),
         mk('✕', 'Delete', () => {
           if (!confirm(`Delete "${n}"?`)) return;
-          delete store.defs[n]; store.order = store.order.filter((x) => x !== n); persist(); refreshList();
+          update((st) => { delete st.defs[n]; st.order = st.order.filter((x) => x !== n); }, 'Deleted: ' + n, 'delete ' + n);
         }, 'm'));
       box.appendChild(row);
     });
@@ -507,8 +546,10 @@
   function move(i, d) {
     const j = i + d;
     if (j < 0 || j >= names.length) return;
+    const a = names[i], b = names[j];
     [names[i], names[j]] = [names[j], names[i]];
-    persist(); paintList();
+    paintList();
+    update((st) => { const x = st.order.indexOf(a), y = st.order.indexOf(b); if (x >= 0 && y >= 0) [st.order[x], st.order[y]] = [st.order[y], st.order[x]]; }, 'New order saved', 'reorder');
   }
   function openSaved(n) {
     const def = store.defs[n];
@@ -516,30 +557,10 @@
     def.name = n; fromDef(JSON.parse(JSON.stringify(def))); sel = -1; changed(); paintList();
   }
   $('#copyall').onclick = () => {
-    if (!store.order.length) { $('#msg').textContent = 'Nothing saved yet.'; return; }
+    if (!store.order.length) { say('Nothing saved yet.'); return; }
     const text = JSON.stringify(store.order.map((n, i) => ({ number: i + 1, name: n, level: store.defs[n] })), null, 1);
-    navigator.clipboard.writeText(text).then(() => { $('#msg').textContent = 'Copied ' + store.order.length + ' levels.'; }, () => { prompt('Copy all levels:', text); });
+    navigator.clipboard.writeText(text).then(() => say('Copied ' + store.order.length + ' levels.'), () => { prompt('Copy all levels:', text); });
   };
-  // the first time: pick up what was saved by the old local server, if it is running
-  if (!store.order.length) {
-    fetch('/levels').then((r) => r.json()).then(async (list) => {
-      for (const n of list) {
-        if (store.order.includes(n)) continue;
-        const def = await fetch('/tools/saved/' + encodeURIComponent(n) + '.json').then((r) => r.json());
-        store.defs[n] = def; store.order.push(n);
-      }
-      if (list.length) { persist(); refreshList(); }
-    }).catch(() => { /* not running locally: nothing to import */ });
-  }
-  // once, in this browser: the level 'Side Door' (level 2 of the game) is yours, so it is in the list
-  if (!localStorage.getItem('sneak.editor.seeded')) {
-    localStorage.setItem('sneak.editor.seeded', '1');
-    const lv = (window.SNEAK.LEVELS || [])[1];
-    if (lv && lv.name === 'Side Door' && !store.defs['Side Door']) {
-      const d = JSON.parse(JSON.stringify(lv)); delete d.par;
-      store.defs['Side Door'] = d; store.order.unshift('Side Door'); persist(); refreshList();
-    }
-  }
 
   $('#copy').onclick = () => {
     const def = toDef(), text = JSON.stringify(def, null, 1);
@@ -548,7 +569,7 @@
 
   /* ---------- start ---------- */
   function boot() {
-    paintTools(); refreshList();
+    paintTools(); refreshList(); load();
     let def = null;
     try { def = JSON.parse(localStorage.getItem(DRAFT)); } catch (e) { /* ignore */ }
     M = blank(12, 12);
