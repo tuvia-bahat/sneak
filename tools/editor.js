@@ -17,7 +17,7 @@
   /* ---------- the model ---------- */
   let M;
   function blank(w, h) {
-    return { name: 'My level', w, h, floor: new Array(w * h).fill(0), wv: new Set(), wh: new Set(), dv: new Set(), dh: new Set(), E: null, S: null, furn: [], guards: [] };
+    return { name: '', w, h, floor: new Array(w * h).fill(0), wv: new Set(), wh: new Set(), dv: new Set(), dh: new Set(), E: null, S: null, furn: [], guards: [] };
   }
   const idx = (x, y) => y * M.w + x;
   const isFloor = (x, y) => x >= 0 && y >= 0 && x < M.w && y < M.h && !!M.floor[idx(x, y)];
@@ -128,7 +128,7 @@
   function fromDef(def) {
     const L = E.parseLevel(def);
     M = blank(L.w, L.h);
-    M.name = def.name || 'My level';
+    M.name = def.name || '';
     for (let i = 0; i < L.rooms.length; i++) M.floor[i] = L.rooms[i] ? 1 : 0;
     for (let y = 0; y < L.h; y++) {
       for (let x = 0; x < L.w; x++) {
@@ -648,14 +648,21 @@
     const t = (prompt('Optional: paste a GitHub token to keep the levels on GitHub for every device. Leave empty to keep them in this browser only.') || '').trim();
     if (t) { localStorage.setItem(TOKEN, t); say('Sync is on.'); load(); } else { localStorage.removeItem(TOKEN); say('Levels stay in this browser.'); }
   };
-  $('#save').onclick = () => {
-    // a level opened from the list is saved over itself; a new one goes to the end of the list
-    const key = M.name && store.defs[M.name] ? M.name : 'l' + Date.now().toString(36);
+  /* a level opened from the list is saved over itself; anything else becomes a new level at the end */
+  function saveLevel(asNew) {
+    const key = !asNew && M.name && store.defs[M.name] ? M.name : 'l' + Date.now().toString(36);
     M.name = key;
     const def = toDef();
     const at = names.includes(key) ? names.indexOf(key) + 1 : names.length + 1;
     update((st) => { st.defs[key] = def; if (!st.order.includes(key)) st.order.push(key); }, 'Saved as level ' + at, 'save level');
-  };
+  }
+  $('#save').onclick = () => saveLevel(false);
+  $('#savenew').onclick = () => saveLevel(true);
+  function syncSave() {
+    const at = M && M.name ? names.indexOf(M.name) : -1;
+    $('#save').textContent = at >= 0 ? `Save changes to level ${at + 1}` : 'Save as a new level';
+    $('#savenew').hidden = at < 0;
+  }
   function refreshList() { names = store.order; paintList(); }
   function paintList() {
     const box = $('#list');
@@ -673,6 +680,7 @@
         }, 'm'));
       box.appendChild(row);
     });
+    syncSave();
   }
   function move(i, d) {
     const j = i + d;
