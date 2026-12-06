@@ -555,8 +555,6 @@
     const j = i + d;
     if (j < 0 || j >= names.length) return;
     const a = names[i], b = names[j];
-    [names[i], names[j]] = [names[j], names[i]];
-    paintList();
     update((st) => { const x = st.order.indexOf(a), y = st.order.indexOf(b); if (x >= 0 && y >= 0) [st.order[x], st.order[y]] = [st.order[y], st.order[x]]; }, 'New order saved', 'reorder');
   }
   function openSaved(n) {
