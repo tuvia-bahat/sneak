@@ -57,16 +57,18 @@
       } while (p[0] !== p0[0] || p[1] !== p0[1] || h !== h0);
       return tiles;
     };
+    // the same shape always gives the same cycle: it is laid out from its top-left tile, and only then turned to start at the guard
+    const order = [...comp].map((k) => k.split(',').map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
     const startH = [0, 1, 2, 3].map((t) => (TURN.indexOf(g.dir) + t) % 4).find((d) => open([g.x, g.y], d));
-    let walk = round([g.x, g.y], startH);
+    const topH = [1, 2, 3, 0].find((d) => open(order[0], d));
+    let walk = round(order[0], topH);
     const covered = new Set(walk.map((p) => key(p[0], p[1])));
     // other rounds: start one from any tile and direction
     const same = (a, b) => a[0] === b[0] && a[1] === b[1];
     for (let guard = 0; guard < 50 && covered.size < comp.size; guard++) {
       // the best way in: join a round that adds tiles at a meeting tile where the walk does not have to turn straight back
       let best = null;
-      for (const k of comp) {
-        const p = k.split(',').map(Number);
+      for (const p of order) {
         for (let h = 0; h < 4; h++) {
           if (!open(p, h)) continue;
           const O = round(p, h);
@@ -79,7 +81,7 @@
               const before = walk[(at + walk.length - 1) % walk.length], after = walk[(at + 1) % walk.length];
               const turns = (same(before, R[1]) ? 1 : 0) + (same(R[R.length - 1], after) ? 1 : 0);
               const gain = O.filter((q) => !covered.has(key(q[0], q[1]))).length;
-              if (!best || gain > best.gain || (gain === best.gain && turns < best.turns)) best = { O, R, at, turns, gain };
+              if (!best || turns < best.turns || (turns === best.turns && gain > best.gain)) best = { O, R, at, turns, gain };
             }
           }
         }
