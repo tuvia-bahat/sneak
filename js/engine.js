@@ -622,6 +622,7 @@
     for (const g of s.guards) {
       if (!g.alive || (onlyId && g.id !== onlyId)) continue;
       const one = g.mode === 'alert' ? 16 : 1;
+      out[g.y * L.w + g.x] += one; // the tile he stands on is lit too
       for (let y = 0; y < L.h; y++) {
         for (let x = 0; x < L.w; x++) {
           if (!inside(L, x, y) || opaque(L, x, y)) continue;
