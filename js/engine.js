@@ -129,7 +129,6 @@
       wp: route.length > 1 ? 1 : 0,
       si: 0,
       mode: 'idle',     // idle | alert | return
-      fresh: false,     // spotted during the player's move: freezes for one guard phase
       seen: null,       // last tile where the player was seen
       watching: false,  // had the player in view at the last look
       lead: null,       // the tile he saw the player slip into from there
@@ -297,9 +296,6 @@
     if (g.mode === 'alert') return false;
     if (g.mode === 'idle') g.home = [g.x, g.y, g.dir];
     g.mode = 'alert';
-    // Spotted on the player's move: he stands with "!" this turn.
-    // Spotted on his own move: the player already gets the next move first.
-    g.fresh = phase === 'player';
     s.spotted++;
     events.push({ type: 'spot', id: g.id });
     return true;
@@ -433,7 +429,6 @@
 
   function guardTurn(L, s, g, events, passed) {
     if (g.mode === 'alert') {
-      if (g.fresh) { g.fresh = false; return; }
       let [tx, ty] = g.seen;
       // at the last seen tile: carry on the way the player was seen to go
       if (g.lead && g.x === tx && g.y === ty) {
@@ -641,7 +636,7 @@
     let k = `${+s.started}${s.x},${s.y},${+s.loot}${+s.gun}${s.ammo}${+s.card}${+s.power}${s.keys}|${s.opened}|${s.taken}|${s.drops}`;
     for (const g of s.guards) {
       if (!g.alive) { k += ';x'; continue; }
-      k += `;${g.x},${g.y},${g.dir},${g.wp},${g.si},${g.mode[0]}${+g.fresh}`;
+      k += `;${g.x},${g.y},${g.dir},${g.wp},${g.si},${g.mode[0]}`;
       if (g.mode !== 'idle') k += `,${g.seen},${g.home},${+g.watching},${g.lead},${g.run}`;
     }
     return k;
