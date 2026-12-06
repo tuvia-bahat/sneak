@@ -11,6 +11,8 @@
  *              + plain   R/B need a matching key   Z electric   K needs a keycard
  *              Doors are automatic: they open to let someone through and close behind,
  *              so nobody ever sees through one. An edge with no wall is an open passage.
+ *   A guard who loses the thief runs on down a way with only one way on (up to 12 steps),
+ *   and gives up at the first choice of ways or a dead end.
  *   items      { E, X, $, P, r, b, g } -> "x,y" or a list of them
  *              entrance, emergency exits, safe, power panel, keys, pistol
  *   furniture  "type x,y" – plant, fridge, wardrobe, bookshelf: block walking and sight
@@ -132,6 +134,7 @@
       watching: false,  // had the player in view at the last look
       lead: null,       // the tile he saw the player slip into from there
       home: null,       // where the chase started
+      run: 0,           // steps he went on past the last known tile, down a one-way way
       alive: true,
     };
   }
@@ -306,6 +309,7 @@
     g.seen = [s.x, s.y];
     g.watching = true;
     g.lead = null;
+    g.run = 0;
     g.dir = dirToward(g, s.x, s.y);
   }
 
@@ -450,8 +454,23 @@
       } else if (step === null && !(g.x === tx && g.y === ty)) {
         return; // blocked by a colleague
       } else if (!sees(L, s, g, s.x, s.y)) {
-        // reached the last known tile (or cannot reach it) and nobody is there
+        // reached the last known tile and nobody is there. If the only way on is one
+        // way (no turn-off to choose between), he runs on down it; at a choice he gives up.
+        if (g.x === tx && g.y === ty && g.run < 12) {
+          const back = ORDER[(ORDER.indexOf(g.dir) + 2) % 4];
+          const exits = ORDER.filter((d) => d !== back && guardCanStep(L, s, g, g.x, g.y, d));
+          if (exits.length === 1) {
+            const d = exits[0], nx = g.x + DIRS[d][0], ny = g.y + DIRS[d][1];
+            if (!guardOn(s, g, nx, ny)) {
+              g.run++;
+              g.seen = [nx, ny];
+              moveGuard(L, s, g, { d, x: nx, y: ny }, events, passed);
+              return;
+            }
+          }
+        }
         g.mode = 'return';
+        g.run = 0;
         events.push({ type: 'lost', id: g.id });
       }
       return;
@@ -633,7 +652,7 @@
     for (const g of s.guards) {
       if (!g.alive) { k += ';x'; continue; }
       k += `;${g.x},${g.y},${g.dir},${g.wp},${g.si},${g.mode[0]}${+g.fresh}`;
-      if (g.mode !== 'idle') k += `,${g.seen},${g.home},${+g.watching},${g.lead}`;
+      if (g.mode !== 'idle') k += `,${g.seen},${g.home},${+g.watching},${g.lead},${g.run}`;
     }
     return k;
   }
