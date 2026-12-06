@@ -15,7 +15,7 @@ self.onmessage = (e) => {
     while (frontier.length) {
       depth++;
       const next = [];
-      // waiting before the first move costs nothing, so those turns stay in this level
+      // every action counts from the very first one, so it never waits long for the perfect moment
       for (let fi = 0; fi < frontier.length; fi++) {
         const cur = frontier[fi];
         for (const a of actions) {
@@ -25,18 +25,17 @@ self.onmessage = (e) => {
           if (s.status === 'caught') continue;
           if (quiet && s.spotted > 0) continue;
           const node = { s, up: cur, a };
-          const free = s.turns === cur.s.turns;
           if (s.status === 'won') {
             const path = [];
             for (let n = node; n.up; n = n.up) path.push(n.a);
-            self.postMessage({ done: true, solved: true, path: path.reverse(), states, turns: s.turns });
+            self.postMessage({ done: true, solved: true, path: path.reverse(), states, turns: path.length });
             return;
           }
           const key = E.stateKey(s);
           if (seen.has(key)) continue;
           seen.add(key);
           states++;
-          (free ? frontier : next).push(node);
+          next.push(node);
         }
         if (states > limit) {
           self.postMessage({ done: true, solved: false, gaveUp: true, states, depth });

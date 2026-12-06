@@ -374,7 +374,7 @@
       }
       const states = [E.initialState(L)], results = [];
       for (const a of m.path) { const r = E.takeTurn(L, states[states.length - 1], a); results.push(r); states.push(r.state); }
-      sol = { path: m.path, states, results, turns: states[states.length - 1].turns };
+      sol = { path: m.path, states, results, turns: m.path.length };
       watching = false; $('#watch').textContent = 'Watch guards';
       cur = sol; cursor = 0; anim = null; playing = true; lastTick = performance.now();
       syncControls();
@@ -389,7 +389,7 @@
     $('#play').disabled = !sol;
     $('#play').textContent = playing ? 'Pause' : 'Play';
     const s = cur && cur.states[cursor];
-    if (sol && s) $('#msg').textContent = `Fastest solution: ${sol.turns} turns` + (cur === sol ? ` · turn ${s.turns}` : '');
+    if (sol && s) $('#msg').textContent = `Fastest solution: ${sol.turns} turns` + (cur === sol ? ` · turn ${cursor}` : '');
   }
 
   function startTurn(a) { // manual or stepped turn from the cursor
