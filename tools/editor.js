@@ -492,7 +492,7 @@
     box.innerHTML = names.length ? '' : '<div class="empty">Nothing saved yet. Use "Save level".</div>';
     names.forEach((n, i) => {
       const row = document.createElement('div');
-      row.className = 'lv' + (n === M.name ? ' cur' : '');
+      row.className = 'lv' + (M && n === M.name ? ' cur' : '');
       const mk = (text, title, fn, cls) => { const b = document.createElement('button'); b.textContent = text; b.title = title; b.className = cls; b.onclick = fn; return b; };
       const num = document.createElement('span'); num.className = 'n'; num.textContent = i + 1;
       row.append(num, mk(n, 'Open this level', () => openSaved(n), 't'),
@@ -524,11 +524,21 @@
   if (!store.order.length) {
     fetch('/levels').then((r) => r.json()).then(async (list) => {
       for (const n of list) {
+        if (store.order.includes(n)) continue;
         const def = await fetch('/tools/saved/' + encodeURIComponent(n) + '.json').then((r) => r.json());
         store.defs[n] = def; store.order.push(n);
       }
       if (list.length) { persist(); refreshList(); }
     }).catch(() => { /* not running locally: nothing to import */ });
+  }
+  // once, in this browser: the level 'Side Door' (level 2 of the game) is yours, so it is in the list
+  if (!localStorage.getItem('sneak.editor.seeded')) {
+    localStorage.setItem('sneak.editor.seeded', '1');
+    const lv = (window.SNEAK.LEVELS || [])[1];
+    if (lv && lv.name === 'Side Door' && !store.defs['Side Door']) {
+      const d = JSON.parse(JSON.stringify(lv)); delete d.par;
+      store.defs['Side Door'] = d; store.order.unshift('Side Door'); persist(); refreshList();
+    }
   }
 
   $('#copy').onclick = () => {
