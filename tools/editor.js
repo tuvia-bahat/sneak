@@ -100,7 +100,7 @@
     ['safe', 'Safe', 'Click a floor tile for the loot.'],
     ['furniture', 'Furniture', 'Click to place the chosen piece, click it again to remove. It blocks walking and sight.'],
     ['guard', 'Guard', 'Click a free tile to add a guard. Click a guard to select him; click again to turn him.'],
-    ['route', 'Patrol route', 'Choose a guard with the numbered buttons, then click the tiles he walks to, in order (any tile, even one with another guard). At the end he walks back the same way. Click his own tile last to make a loop. Click the last stop to take it away. Click his number again to put his route away.'],
+    ['route', 'Patrol route', 'Choose a guard with the numbered buttons, then paint the tiles he walks (click or drag). Click a painted tile again to take it off. At the end he walks back the same way; paint his own tile last to make the round a loop. Click his number again to put his route away.'],
     ['erase', 'Erase', 'Click a tile to remove what is on it (guard, furniture, entrance, safe).'],
   ];
   let tool = 'floor', sel = -1;
@@ -131,6 +131,14 @@
     if (!on) { clearTile(x, y); dropWaypoints(x, y); }
   }
 
+  /* a guard's route is the list of tiles painted for him, in the order they were painted */
+  const routeIndex = (x, y) => (sel >= 0 ? M.guards[sel].route.findIndex((p) => p[0] === x && p[1] === y) : -1);
+  function setRouteTile(x, y, on) {
+    if (sel < 0 || !isFloor(x, y) || furnAt(x, y) >= 0) return;
+    const r = M.guards[sel].route, i = routeIndex(x, y);
+    if (on && i < 0) r.push([x, y]);
+    else if (!on && i >= 0) r.splice(i, 1);
+  }
   function clickTile(x, y, first) {
     if (tool === 'floor') return;
     if (!isFloor(x, y)) return;
@@ -144,11 +152,7 @@
       if (g >= 0) { if (sel === g) M.guards[g].dir = TURN[(TURN.indexOf(M.guards[g].dir) + 1) % 4]; sel = g; }
       else { clearTile(x, y); M.guards.push({ x, y, dir: 'd', route: [] }); sel = M.guards.length - 1; }
     } else if (tool === 'route') {
-      // which guard is chosen is set with the numbered buttons above the map; here every click builds his route
-      if (sel < 0) return;
-      const g = M.guards[sel], last = g.route[g.route.length - 1];
-      if (last && last[0] === x && last[1] === y) g.route.pop();
-      else if (furnAt(x, y) < 0) g.route.push([x, y]);
+      if (sel >= 0) setRouteTile(x, y, routeIndex(x, y) < 0);
     } else if (tool === 'erase') {
       clearTile(x, y); dropWaypoints(x, y);
     }
@@ -197,28 +201,17 @@
     }
     c.setLineDash([]);
     if (anim || playing || (cursor > 0)) return;
-    // patrol routes and the selected guard
-    M.guards.forEach((g, i) => {
-      const col = i === sel ? '#ff7a3d' : 'rgba(229,69,59,.85)';
-      if (i === sel) diamond(g.x, g.y, 0.06, 'rgba(255,122,61,.22)', '#ff7a3d', 3);
-      if (tool === 'route') {
+    // routes show only while building one: the chosen guard's tiles are coloured
+    if (tool === 'route' || tool === 'guard') M.guards.forEach((g, i) => { if (i === sel) diamond(g.x, g.y, 0.06, 'rgba(255,122,61,.22)', '#ff7a3d', 3); });
+    if (tool === 'route') {
+      if (sel >= 0) for (const q of M.guards[sel].route) diamond(q[0], q[1], 0.07, 'rgba(255,122,61,.5)', '#ff7a3d', 2.5);
+      M.guards.forEach((g, i) => {
         const [bx, by] = P(g.x + 0.5, g.y + 0.5, 1.15);
         c.fillStyle = i === sel ? '#ff7a3d' : '#2f395a'; c.beginPath(); c.arc(bx, by, 11, 0, 7); c.fill();
         c.fillStyle = i === sel ? '#141a2b' : '#ece8df'; c.font = 'bold 13px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
         c.fillText(i + 1, bx, by + 0.5);
-      }
-      if (!g.route.length) return;
-      c.strokeStyle = col; c.lineWidth = 3; c.setLineDash([7, 6]);
-      c.beginPath(); c.moveTo(...P(g.x + 0.5, g.y + 0.5, 0.05));
-      for (const q of g.route) c.lineTo(...P(q[0] + 0.5, q[1] + 0.5, 0.05));
-      c.stroke(); c.setLineDash([]);
-      g.route.forEach((q, n) => {
-        const [px, py] = P(q[0] + 0.5, q[1] + 0.5, 0.05);
-        c.fillStyle = col; c.beginPath(); c.arc(px, py, 9, 0, 7); c.fill();
-        c.fillStyle = '#141a2b'; c.font = 'bold 11px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillText(n + 1, px, py + 0.5);
       });
-    });
+    }
     if (hover && !edgeTool()) diamond(hover[0], hover[1], 0.03, 'rgba(255,122,61,.25)', '#ff7a3d', 2.5);
     if (edgeTool() && hoverEdge) {
       const [x, y] = hoverEdge.key.split(',').map(Number), vertical = hoverEdge.set === M.wv;
@@ -250,6 +243,10 @@
       if (!ed || !isFloor(...ed.a) || !isFloor(...ed.b)) return;
       drag = { mode: 'wall', on: !hasEdge(ed) };
       setEdge(ed, drag.on);
+    } else if (tool === 'route') {
+      if (sel < 0 || t.x < 0 || t.y < 0 || t.x >= M.w || t.y >= M.h) return;
+      drag = { mode: 'route', on: routeIndex(t.x, t.y) < 0 };
+      setRouteTile(t.x, t.y, drag.on);
     } else {
       drag = { mode: 'click' };
       clickTile(t.x, t.y, true);
@@ -267,6 +264,7 @@
       for (let i = 1; i <= steps; i++) setFloor(Math.round(x0 + (hover[0] - x0) * i / steps), Math.round(y0 + (hover[1] - y0) * i / steps), drag.on);
       drag.last = hover.slice(); changed();
     } else if (drag && drag.mode === 'wall' && hoverEdge) { setEdge(hoverEdge, drag.on); changed(); }
+    else if (drag && drag.mode === 'route' && hover) { setRouteTile(hover[0], hover[1], drag.on); changed(); }
   });
   view.addEventListener('pointerup', () => { drag = null; });
   view.addEventListener('pointerleave', () => { hover = null; hoverEdge = null; });
@@ -445,7 +443,6 @@
   }
 
   window.SNEAK_EDITOR = { clickTile, setTool: (t) => { tool = t; }, get sel() { return sel; }, get M() { return M; } }; // for checking
-  /* the loop button: only while a guard's route is open */
   let pickKey = '';
   function syncPicker() {
     if (!M) return;
@@ -464,21 +461,7 @@
       box.append(b);
     });
   }
-  function syncLoop() {
-    syncPicker();
-    const b = $('#loopbtn'), g = tool === 'route' && sel >= 0 ? M.guards[sel] : null;
-    const show = !!g && g.route.length > 0;
-    b.hidden = !show;
-    if (!show) return;
-    const last = g.route[g.route.length - 1], closed = last[0] === g.x && last[1] === g.y;
-    b.textContent = closed ? 'Open the loop' : 'Close the loop';
-  }
-  $('#loopbtn').onclick = () => {
-    const g = M.guards[sel]; if (!g || !g.route.length) return;
-    const last = g.route[g.route.length - 1];
-    if (last[0] === g.x && last[1] === g.y) g.route.pop(); else g.route.push([g.x, g.y]);
-    changed();
-  };
+  const syncLoop = syncPicker;
   function frame(now) {
     fitView(); syncLoop();
     if (!L || !cur) {
