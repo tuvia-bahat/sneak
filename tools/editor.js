@@ -100,7 +100,7 @@
     ['safe', 'Safe', 'Click a floor tile for the loot.'],
     ['furniture', 'Furniture', 'Click to place the chosen piece, click it again to remove. It blocks walking and sight.'],
     ['guard', 'Guard', 'Click a free tile to add a guard. Click a guard to select him; click again to turn him.'],
-    ['route', 'Patrol route', 'Click a guard to open his route, then click the tiles he walks to, in order. He walks back the same way at the end, or use "Close the loop". Click the last stop to take it away. Click the guard again to put his route away and pick another guard.'],
+    ['route', 'Patrol route', 'Click a guard to open his route, then click the tiles he walks to, in order. At the end he walks back the same way. Click his own tile to close the round into a loop. Click the guard again (no stops yet, or loop closed) to put his route away and pick another guard.'],
     ['erase', 'Erase', 'Click a tile to remove what is on it (guard, furniture, entrance, safe).'],
   ];
   let tool = 'floor', sel = -1;
@@ -146,7 +146,13 @@
     } else if (tool === 'route') {
       // a guard's tile only picks the guard: click him to open his route, click him again to close it
       const at = guardAt(x, y);
-      if (at >= 0) { sel = at === sel ? -1 : at; return; }
+      if (at >= 0 && at !== sel) { sel = at; return; }
+      if (at >= 0) {
+        // his own tile: with stops already set it closes the round (a loop); once closed, or with no stops, it puts the route away
+        const gr = M.guards[sel].route, end = gr[gr.length - 1];
+        if (gr.length && !(end[0] === x && end[1] === y)) gr.push([x, y]); else sel = -1;
+        return;
+      }
       if (sel < 0) return;
       const g = M.guards[sel], last = g.route[g.route.length - 1];
       if (last && last[0] === x && last[1] === y) g.route.pop();
