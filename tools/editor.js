@@ -526,11 +526,12 @@
     if (t) { localStorage.setItem(TOKEN, t); say('Sync is on.'); load(); } else { localStorage.removeItem(TOKEN); say('Levels stay in this browser.'); }
   };
   $('#save').onclick = () => {
-    const name = prompt('Name for this level:', M.name || 'My level');
-    if (!name) return;
-    M.name = name;
+    // a level opened from the list is saved over itself; a new one goes to the end of the list
+    const key = M.name && store.defs[M.name] ? M.name : 'l' + Date.now().toString(36);
+    M.name = key;
     const def = toDef();
-    update((st) => { st.defs[name] = def; if (!st.order.includes(name)) st.order.push(name); }, 'Saved: ' + name, 'save ' + name);
+    const at = names.includes(key) ? names.indexOf(key) + 1 : names.length + 1;
+    update((st) => { st.defs[key] = def; if (!st.order.includes(key)) st.order.push(key); }, 'Saved as level ' + at, 'save level');
   };
   function refreshList() { names = store.order; paintList(); }
   function paintList() {
@@ -541,11 +542,11 @@
       row.className = 'lv' + (M && n === M.name ? ' cur' : '');
       const mk = (text, title, fn, cls) => { const b = document.createElement('button'); b.textContent = text; b.title = title; b.className = cls; b.onclick = fn; return b; };
       const num = document.createElement('span'); num.className = 'n'; num.textContent = i + 1;
-      row.append(num, mk(n, 'Open this level', () => openSaved(n), 't'),
+      row.append(num, mk('Level ' + (i + 1), 'Open this level', () => openSaved(n), 't'),
         mk('▲', 'Move up (a lower number)', () => move(i, -1), 'm'), mk('▼', 'Move down', () => move(i, 1), 'm'),
         mk('✕', 'Delete', () => {
-          if (!confirm(`Delete "${n}"?`)) return;
-          update((st) => { delete st.defs[n]; st.order = st.order.filter((x) => x !== n); }, 'Deleted: ' + n, 'delete ' + n);
+          if (!confirm(`Delete level ${i + 1}?`)) return;
+          update((st) => { delete st.defs[n]; st.order = st.order.filter((x) => x !== n); }, 'Deleted', 'delete level');
         }, 'm'));
       box.appendChild(row);
     });
@@ -565,7 +566,7 @@
   }
   $('#copyall').onclick = () => {
     if (!store.order.length) { say('Nothing saved yet.'); return; }
-    const text = JSON.stringify(store.order.map((n, i) => ({ number: i + 1, name: n, level: store.defs[n] })), null, 1);
+    const text = JSON.stringify(store.order.map((n, i) => ({ number: i + 1, level: store.defs[n] })), null, 1);
     navigator.clipboard.writeText(text).then(() => say('Copied ' + store.order.length + ' levels.'), () => { prompt('Copy all levels:', text); });
   };
 
