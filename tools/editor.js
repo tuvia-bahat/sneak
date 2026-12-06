@@ -100,7 +100,7 @@
     ['safe', 'Safe', 'Click a floor tile for the loot.'],
     ['furniture', 'Furniture', 'Click to place the chosen piece, click it again to remove. It blocks walking and sight.'],
     ['guard', 'Guard', 'Click a free tile to add a guard. Click a guard to select him; click again to turn him.'],
-    ['route', 'Patrol route', 'Click a guard to open his route, then click the tiles he walks to, in order. At the end he walks back the same way. Click his own tile to close the round into a loop. Click the guard again (no stops yet, or loop closed) to put his route away and pick another guard.'],
+    ['route', 'Patrol route', 'Choose a guard with the numbered buttons, then click the tiles he walks to, in order (any tile, even one with another guard). At the end he walks back the same way. Click his own tile last to make a loop. Click the last stop to take it away. Click his number again to put his route away.'],
     ['erase', 'Erase', 'Click a tile to remove what is on it (guard, furniture, entrance, safe).'],
   ];
   let tool = 'floor', sel = -1;
@@ -144,15 +144,7 @@
       if (g >= 0) { if (sel === g) M.guards[g].dir = TURN[(TURN.indexOf(M.guards[g].dir) + 1) % 4]; sel = g; }
       else { clearTile(x, y); M.guards.push({ x, y, dir: 'd', route: [] }); sel = M.guards.length - 1; }
     } else if (tool === 'route') {
-      // a guard's tile only picks the guard: click him to open his route, click him again to close it
-      const at = guardAt(x, y);
-      if (at >= 0 && at !== sel) { sel = at; return; }
-      if (at >= 0) {
-        // his own tile: with stops already set it closes the round (a loop); once closed, or with no stops, it puts the route away
-        const gr = M.guards[sel].route, end = gr[gr.length - 1];
-        if (gr.length && !(end[0] === x && end[1] === y)) gr.push([x, y]); else sel = -1;
-        return;
-      }
+      // which guard is chosen is set with the numbered buttons above the map; here every click builds his route
       if (sel < 0) return;
       const g = M.guards[sel], last = g.route[g.route.length - 1];
       if (last && last[0] === x && last[1] === y) g.route.pop();
@@ -209,6 +201,12 @@
     M.guards.forEach((g, i) => {
       const col = i === sel ? '#ff7a3d' : 'rgba(229,69,59,.85)';
       if (i === sel) diamond(g.x, g.y, 0.06, 'rgba(255,122,61,.22)', '#ff7a3d', 3);
+      if (tool === 'route') {
+        const [bx, by] = P(g.x + 0.5, g.y + 0.5, 1.15);
+        c.fillStyle = i === sel ? '#ff7a3d' : '#2f395a'; c.beginPath(); c.arc(bx, by, 11, 0, 7); c.fill();
+        c.fillStyle = i === sel ? '#141a2b' : '#ece8df'; c.font = 'bold 13px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(i + 1, bx, by + 0.5);
+      }
       if (!g.route.length) return;
       c.strokeStyle = col; c.lineWidth = 3; c.setLineDash([7, 6]);
       c.beginPath(); c.moveTo(...P(g.x + 0.5, g.y + 0.5, 0.05));
@@ -448,7 +446,25 @@
 
   window.SNEAK_EDITOR = { clickTile, setTool: (t) => { tool = t; }, get sel() { return sel; }, get M() { return M; } }; // for checking
   /* the loop button: only while a guard's route is open */
+  let pickKey = '';
+  function syncPicker() {
+    const box = $('#picker'), key = tool + '|' + M.guards.length + '|' + sel;
+    if (key === pickKey) return;
+    pickKey = key;
+    box.innerHTML = '';
+    if (tool !== 'route') return;
+    if (!M.guards.length) { box.textContent = 'Add a guard first (Guard tool).'; return; }
+    box.append('Guard: ');
+    M.guards.forEach((g, i) => {
+      const b = document.createElement('button');
+      b.textContent = i + 1; b.className = i === sel ? 'on' : '';
+      b.title = i === sel ? 'Put his route away' : 'Draw this guard's route';
+      b.onclick = () => { sel = sel === i ? -1 : i; };
+      box.append(b);
+    });
+  }
   function syncLoop() {
+    syncPicker();
     const b = $('#loopbtn'), g = tool === 'route' && sel >= 0 ? M.guards[sel] : null;
     const show = !!g && g.route.length > 0;
     b.hidden = !show;

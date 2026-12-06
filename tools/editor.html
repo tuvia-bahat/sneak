@@ -26,6 +26,9 @@
   .grow { flex:1; }
   #hint { padding:0 14px 8px; color:rgba(236,232,223,.6); min-height:24px; }
   #view { flex:1; min-height:0; margin:0 14px; border-radius:10px; background:#e7ebf3; cursor:crosshair; touch-action:none; width:calc(100% - 28px); }
+  #picker { padding:0 14px 8px; display:flex; gap:6px; align-items:center; color:rgba(236,232,223,.7); }
+  #picker:empty { display:none; }
+  #picker button { padding:4px 11px; }
   #msg { color:rgba(236,232,223,.8); }
 </style>
 </head>
@@ -34,6 +37,7 @@
 <div id="col">
 <div class="bar" id="tools"></div>
 <div id="hint"></div>
+<div id="picker"></div>
 <canvas id="view"></canvas>
 <div class="bar">
   <button id="loopbtn" hidden>Close the loop</button>
