@@ -48,8 +48,15 @@
   <button id="clear">New</button>
 </div>
 </div>
-<script src="../js/engine.js"></script>
-<script src="../js/render.js"></script>
-<script src="editor.js"></script>
+<script>
+/* the page is only ever served fresh: each script gets a new address, so no old copy is used */
+(function next(list) {
+  if (!list.length) return;
+  const s = document.createElement('script');
+  s.src = list[0] + '?t=' + Date.now();
+  s.onload = () => next(list.slice(1));
+  document.body.appendChild(s);
+})(['../js/engine.js', '../js/render.js', 'editor.js']);
+</script>
 </body>
 </html>
