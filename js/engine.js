@@ -145,7 +145,7 @@
       taken: [],         // cell indexes of picked-up items
       drops: [],         // cell indexes of dropped keycards
       guards: level.guards.map((g) => ({ ...g })),
-      turns: 0, spotted: 0, status: 'play', // play | won | caught
+      turns: 0, started: false, spotted: 0, status: 'play', // play | won | caught
     };
     detect(level, s, 'guards', []);
     return s;
@@ -590,7 +590,9 @@
     const events = [];
     const refused = playerAct(L, s, action, events);
     if (refused) return { refused };
-    s.turns++;
+    // Waiting at the entrance is free: counting starts with the first move.
+    if (action !== 'wait') s.started = true;
+    if (s.started) s.turns++;
 
     const c = cellAt(L, s.x, s.y);
     if (s.loot && (c === 'E' || c === 'X')) {
@@ -627,7 +629,7 @@
   }
 
   function stateKey(s) {
-    let k = `${s.x},${s.y},${+s.loot}${+s.gun}${s.ammo}${+s.card}${+s.power}${s.keys}|${s.opened}|${s.taken}|${s.drops}`;
+    let k = `${+s.started}${s.x},${s.y},${+s.loot}${+s.gun}${s.ammo}${+s.card}${+s.power}${s.keys}|${s.opened}|${s.taken}|${s.drops}`;
     for (const g of s.guards) {
       if (!g.alive) { k += ';x'; continue; }
       k += `;${g.x},${g.y},${g.dir},${g.wp},${g.si},${g.mode[0]}${+g.fresh}`;
