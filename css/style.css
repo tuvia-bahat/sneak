@@ -166,3 +166,6 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* the editor's test play: no way back to the level list */
+.test .bar .icon[data-go] { display: none; }

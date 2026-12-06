@@ -379,7 +379,7 @@
   /* ---------- the model changed ---------- */
   let worker = null;
   function changed() {
-    if (mine) { mine = false; $('#pad').hidden = true; $('#mine').textContent = 'Play it myself'; $('#mine').classList.remove('on'); }
+    if (mine) { mine = false; $('#mine').textContent = 'Play it myself'; $('#mine').classList.remove('on'); $('#view').hidden = false; $('#gameframe').hidden = true; $('#gameframe').src = 'about:blank'; }
     const wasWatching = watching;
     watching = false;
     sel = Math.min(sel, M.guards.length - 1);
@@ -489,31 +489,25 @@
     anim = { start: performance.now() };
   }
 
-  /* ---------- playing it yourself ---------- */
+  /* ---------- playing it yourself: the real game, with this level ---------- */
   function setMine(on) {
     if (on && (!L || !M.E || !M.S)) { $('#msg').textContent = 'Place the entrance and the safe first.'; return; }
     stopWatch(); stopSolver();
-    mine = on; $('#pad').hidden = !on;
+    mine = on;
     $('#mine').textContent = on ? 'Back to editing' : 'Play it myself';
     $('#mine').classList.toggle('on', on);
-    cur = { states: [E.initialState(L)], results: [] }; cursor = 0; anim = null; playing = false;
-    if (!on) $('#msg').textContent = 'Ready. Press "Find the fastest solution".';
+    $('#view').hidden = on; $('#gameframe').hidden = !on;
+    if (on) {
+      localStorage.setItem('sneak.test.level', JSON.stringify(toDef()));
+      $('#gameframe').src = '../index.html?test=1&t=' + Date.now();
+      $('#msg').textContent = 'The real game, with your level.';
+    } else {
+      $('#gameframe').src = 'about:blank';
+      cur = { states: [E.initialState(L)], results: [] }; cursor = 0; anim = null; playing = false;
+      $('#msg').textContent = 'Ready. Press "Find the fastest solution".';
+    }
   }
-  const act = (a) => { if (!mine) return; startTurn(a); };
-  function undoMine() { if (cur && cursor > 0 && !anim) { cursor--; cur = { states: cur.states.slice(0, cursor + 1), results: cur.results.slice(0, cursor) }; } }
   $('#mine').onclick = () => setMine(!mine);
-  $('#pad').onclick = (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.a === 'undo') undoMine(); else if (b.dataset.a === 'restart') setMine(true); else act(b.dataset.a);
-  };
-  function mineMsg() {
-    if (!mine || !cur) return;
-    const s = cur.states[cursor];
-    $('#msg').textContent = s.status === 'caught' ? 'Caught! Undo a turn (Backspace) or restart.'
-      : s.status === 'won' ? `Out with the loot in ${s.turns} turns.`
-      : s.started ? `Turn ${s.turns}. Arrows or WASD to move, space to wait, Backspace to undo.`
-      : 'Wait as long as you like (space): the count starts with your first move.';
-  }
 
   $('#play').onclick = () => {
     if (!sol) return;
@@ -567,7 +561,7 @@
   }
   const syncLoop = syncPicker;
   function frame(now) {
-    fitView(); syncLoop(); mineMsg();
+    fitView(); syncLoop();
     if (!L || !cur) {
       vctx.setTransform(1, 0, 0, 1, 0, 0);
       vctx.clearRect(0, 0, view.width, view.height);

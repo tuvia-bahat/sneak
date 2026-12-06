@@ -2,7 +2,14 @@
 (function () {
   'use strict';
 
-  const { engine: E, render: R, audio, LEVELS } = window.SNEAK;
+  const { engine: E, render: R, audio } = window.SNEAK;
+  let LEVELS = window.SNEAK.LEVELS;
+  // ?test: the level editor plays the level it is drawing, in this very game (nothing is kept)
+  const TEST = new URLSearchParams(location.search).has('test');
+  if (TEST) {
+    try { LEVELS = [{ par: 9999, ...JSON.parse(localStorage.getItem('sneak.test.level')), name: 'Your level' }]; } catch (e) { /* the normal levels */ }
+    document.body.classList.add('test');
+  }
   const $ = (sel) => document.querySelector(sel);
   const canvas = $('#board');
   const ctx = canvas.getContext('2d');
@@ -15,7 +22,7 @@
 
   /* ---------- progress ---------- */
   // kept by level name, so that adding or moving levels never hands out stars for one not played
-  const STORE = 'sneak.progress.part1.v12';
+  const STORE = TEST ? 'sneak.test.progress' : 'sneak.progress.part1.v12';
   const read = (key) => {
     try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
   };
@@ -302,6 +309,10 @@
     save();
     audio.play('win');
     const last = index === LEVELS.length - 1;
+    if (TEST) {
+      openModal('Clean getaway', `<div class="checks"><div class="check">Job done in ${s.turns} turns</div></div>`, [['Replay', () => startLevel(0)]]);
+      return;
+    }
     const row = (ok, label) => `<div class="check${ok ? '' : ' no'}">${label}</div>`;
     openModal(last ? 'Part 1 complete' : 'Clean getaway', `
       <div class="stars">${starRow(stars)}</div>
@@ -590,6 +601,8 @@
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+
+  if (TEST) startLevel(0);
 
   // handy for debugging and automated checks
   window.SNEAK.app = { startLevel, act, show, get game() { return game; }, cam };
