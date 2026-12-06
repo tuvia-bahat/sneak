@@ -646,7 +646,15 @@
   }
   $('#sync').onclick = () => {
     const t = (prompt('Optional: paste a GitHub token to keep the levels on GitHub for every device. Leave empty to keep them in this browser only.') || '').trim();
-    if (t) { localStorage.setItem(TOKEN, t); say('Sync is on.'); load(); } else { localStorage.removeItem(TOKEN); say('Levels stay in this browser.'); }
+    if (t) {
+      localStorage.setItem(TOKEN, t);
+      // what is saved in this browser goes up to GitHub first (this browser's levels win), then the list lives there
+      const mine = JSON.parse(JSON.stringify(store));
+      update((st) => {
+        st.defs = { ...st.defs, ...mine.defs };
+        st.order = mine.order.concat(st.order.filter((k) => !mine.order.includes(k)));
+      }, 'Sync is on: ' + mine.order.length + ' levels are on GitHub', 'sync levels');
+    } else { localStorage.removeItem(TOKEN); say('Levels stay in this browser.'); }
   };
   /* a level opened from the list is saved over itself; anything else becomes a new level at the end */
   function saveLevel(asNew) {
