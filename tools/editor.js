@@ -530,7 +530,7 @@
     if (!name) return;
     M.name = name;
     const def = toDef();
-    update((st) => { st.defs[name] = def; if (!st.order.includes(name)) st.order.push(name); }, 'Saved to GitHub: ' + name, 'save ' + name);
+    update((st) => { st.defs[name] = def; if (!st.order.includes(name)) st.order.push(name); }, 'Saved: ' + name, 'save ' + name);
   };
   function refreshList() { names = store.order; paintList(); }
   function paintList() {
