@@ -25,54 +25,67 @@
   const furnAt = (x, y) => M.furn.findIndex((f) => f.x === x && f.y === y);
   const guardAt = (x, y) => M.guards.findIndex((g) => g.x === x && g.y === y);
 
-  /* The painted tiles of a guard (plus the tile he stands on) make one walk, worked out here:
-   *  - a ring: he goes round it for ever;
-   *  - a line: he walks it end to end and back, passing the middle without a stop (turns only at the ends);
-   *  - anything else (branches): he goes out along every branch and back.
-   * Where he starts does not matter. Returns the waypoints after his own tile; a walk that ends on
-   * his own tile is a loop. */
+  /* The painted tiles of a guard (plus the tile he stands on) make one walk, worked out here.
+   * He keeps one hand on the wall: at every tile he takes the first of right, straight on, left,
+   * and only turns back at a dead end. So a ring is gone round for ever, a line is walked end to end
+   * and back without a stop in the middle, and a shape with branches is gone along the same way every
+   * round. Where he starts does not matter; the walk is the same cycle. When one such round misses
+   * some tiles (a branch inside a ring and another outside it), the missed rounds are joined in.
+   * Returns the waypoints after his own tile, the last one his own tile again (a loop). */
   function walkOf(g) {
     g.loose = 0;
     if (!g.route.length) return [];
     const key = (x, y) => x + ',' + y, T = new Map([[key(g.x, g.y), [g.x, g.y]]]);
     g.route.forEach((p) => T.set(key(p[0], p[1]), p));
-    const nbs = (p) => TURN.map((d) => [p[0] + DIRS[d][0], p[1] + DIRS[d][1], d]).filter((q) => T.has(key(q[0], q[1])));
-    const start = [g.x, g.y], comp = new Map([[key(g.x, g.y), start]]), queue = [start];
-    for (let k = 0; k < queue.length; k++) for (const q of nbs(queue[k])) if (!comp.has(key(q[0], q[1]))) { comp.set(key(q[0], q[1]), q); queue.push(q); }
+    const step = (p, h) => [p[0] + DIRS[TURN[h]][0], p[1] + DIRS[TURN[h]][1]];
+    const has = (p) => T.has(key(p[0], p[1]));
+    // the tiles joined to his own
+    const comp = new Set([key(g.x, g.y)]), queue = [[g.x, g.y]];
+    for (let k = 0; k < queue.length; k++) for (let h = 0; h < 4; h++) { const q = step(queue[k], h); if (has(q) && !comp.has(key(q[0], q[1]))) { comp.add(key(q[0], q[1])); queue.push(q); } }
     g.loose = T.size - comp.size;
     if (comp.size < 2) return [];
-    const inComp = (p) => nbs(p).filter((q) => comp.has(key(q[0], q[1])));
-    const deg = (p) => inComp(p).length;
-    const all = [...comp.values()];
-    const first = (p) => { const n = inComp(p); return n.find((q) => q[2] === g.dir) || n[0]; };
-    if (all.length >= 4 && all.every((p) => deg(p) === 2)) {
-      // a ring: round and back to the start
-      const out = []; let prev = start, at = first(start);
-      while (at[0] !== start[0] || at[1] !== start[1]) {
-        out.push([at[0], at[1]]);
-        const next = inComp(at).find((q) => !(q[0] === prev[0] && q[1] === prev[1])); prev = at; at = next;
+    const open = (p, h) => comp.has(key(...step(p, h)));
+    // one round: from tile p going in direction h, until the same step comes round again
+    const round = (p0, h0) => {
+      const tiles = []; let p = p0, h = h0;
+      do {
+        tiles.push(p);
+        const q = step(p, h);
+        // arriving at q going h: right, straight on, left, back
+        const nh = [1, 0, 3, 2].map((t) => (h + t) % 4).find((d) => open(q, d));
+        p = q; h = nh;
+      } while (p[0] !== p0[0] || p[1] !== p0[1] || h !== h0);
+      return tiles;
+    };
+    const startH = [0, 1, 2, 3].map((t) => (TURN.indexOf(g.dir) + t) % 4).find((d) => open([g.x, g.y], d));
+    let walk = round([g.x, g.y], startH);
+    const covered = new Set(walk.map((p) => key(p[0], p[1])));
+    // other rounds: start one from any tile and direction
+    for (let guard = 0; guard < 50 && covered.size < comp.size; guard++) {
+      let joined = false;
+      for (const k of comp) {
+        const p = k.split(',').map(Number);
+        for (let h = 0; h < 4 && !joined; h++) {
+          if (!open(p, h)) continue;
+          const O = round(p, h);
+          if (O.every((q) => covered.has(key(q[0], q[1])))) continue;
+          const i = O.findIndex((q) => covered.has(key(q[0], q[1])));
+          if (i < 0) continue;
+          const v = O[i], at = walk.findIndex((q) => q[0] === v[0] && q[1] === v[1]);
+          const R = O.slice(i).concat(O.slice(0, i));
+          walk = walk.slice(0, at + 1).concat(R.slice(1), [v], walk.slice(at + 1));
+          O.forEach((q) => covered.add(key(q[0], q[1])));
+          joined = true;
+        }
+        if (joined) break;
       }
-      return out.concat([start.slice()]);
+      if (!joined) break;
     }
-    const ends = all.filter((p) => deg(p) === 1);
-    if (ends.length === 2 && all.every((p) => deg(p) <= 2)) {
-      // a line: lay it out from one end
-      const line = [ends[0]]; let prev = null;
-      while (line.length < all.length) { const at = line[line.length - 1]; const next = inComp(at).find((q) => !prev || !(q[0] === prev[0] && q[1] === prev[1])); prev = at; line.push(next); }
-      const k = line.findIndex((p) => p[0] === start[0] && p[1] === start[1]);
-      const A = [line[0][0], line[0][1]], B = [line[line.length - 1][0], line[line.length - 1][1]];
-      if (k === 0) return [B];
-      if (k === line.length - 1) return [A];
-      // in the middle: first to the end he faces (else the far one), then the other, then back past the start
-      const ahead = line[k + 1], behind = line[k - 1];
-      const dirTo = (q) => TURN.find((d) => start[0] + DIRS[d][0] === q[0] && start[1] + DIRS[d][1] === q[1]);
-      const toB = dirTo(ahead) === g.dir || dirTo(behind) !== g.dir;
-      return toB ? [B, A, start.slice()] : [A, B, start.slice()];
-    }
-    // branches: out along each and back
-    const out = [], seen = new Set([key(start[0], start[1])]);
-    (function dfs(p) { for (const q of inComp(p)) { if (seen.has(key(q[0], q[1]))) continue; seen.add(key(q[0], q[1])); out.push([q[0], q[1]]); dfs(q); out.push([p[0], p[1]]); } })(start);
-    return out;
+    // begin at his own tile (the visit that leads on in the direction he faces)
+    let at = walk.findIndex((q, i) => q[0] === g.x && q[1] === g.y && (() => { const n = walk[(i + 1) % walk.length]; return n[0] === g.x + DIRS[TURN[startH]][0] && n[1] === g.y + DIRS[TURN[startH]][1]; })());
+    if (at < 0) at = walk.findIndex((q) => q[0] === g.x && q[1] === g.y);
+    const seq = walk.slice(at + 1).concat(walk.slice(0, at));
+    return seq.map((q) => [q[0], q[1]]).concat([[g.x, g.y]]);
   }
 
   function toDef() {
