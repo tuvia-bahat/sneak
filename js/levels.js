@@ -5,6 +5,7 @@
  *   1 his back  2 the chase  3 trading places  4 the extra step  5 while he looks away
  *   6 cover  7 order  8 both at once  9 never both  10 the way out  11 shifting a patrol
  *   12 a chain  13 the patrol as a clock  14 everything together  15 the final test
+ * Level 2 (Side Door) was drawn by hand in the level editor; the ideas above shift one place after it.
  * No hints live here on purpose. Check any change with tools/verify.html. */
 (function (root) {
   'use strict';
@@ -25,6 +26,29 @@
       furniture: [],
       guards: [
         { at: [1, 2], dir: 'r', route: [[3, 4]] },
+      ],
+    },
+    {
+      name: 'Side Door', par: 29,
+      plan: [
+        '............',
+        '............',
+        '............',
+        '............',
+        '............',
+        '............',
+        'aaaaaa......',
+        '.a...a......',
+        '.a.aaa......',
+        '.aaaaa......',
+        '.....a......',
+        '.....a......',
+      ],
+      items: { E: '5,11', $: '0,6' },
+      furniture: [],
+      doors: { '+': ['h10:5'] },
+      guards: [
+        { at: [1, 6], dir: 'r' },
       ],
     },
     {
