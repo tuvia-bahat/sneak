@@ -61,25 +61,32 @@
     let walk = round([g.x, g.y], startH);
     const covered = new Set(walk.map((p) => key(p[0], p[1])));
     // other rounds: start one from any tile and direction
+    const same = (a, b) => a[0] === b[0] && a[1] === b[1];
     for (let guard = 0; guard < 50 && covered.size < comp.size; guard++) {
-      let joined = false;
+      // the best way in: join a round that adds tiles at a meeting tile where the walk does not have to turn straight back
+      let best = null;
       for (const k of comp) {
         const p = k.split(',').map(Number);
-        for (let h = 0; h < 4 && !joined; h++) {
+        for (let h = 0; h < 4; h++) {
           if (!open(p, h)) continue;
           const O = round(p, h);
           if (O.every((q) => covered.has(key(q[0], q[1])))) continue;
-          const i = O.findIndex((q) => covered.has(key(q[0], q[1])));
-          if (i < 0) continue;
-          const v = O[i], at = walk.findIndex((q) => q[0] === v[0] && q[1] === v[1]);
-          const R = O.slice(i).concat(O.slice(0, i));
-          walk = walk.slice(0, at + 1).concat(R.slice(1), [v], walk.slice(at + 1));
-          O.forEach((q) => covered.add(key(q[0], q[1])));
-          joined = true;
+          for (let i = 0; i < O.length; i++) {
+            if (!covered.has(key(O[i][0], O[i][1]))) continue;
+            const R = O.slice(i).concat(O.slice(0, i));
+            for (let at = 0; at < walk.length; at++) {
+              if (!same(walk[at], R[0])) continue;
+              const before = walk[(at + walk.length - 1) % walk.length], after = walk[(at + 1) % walk.length];
+              const turns = (same(before, R[1]) ? 1 : 0) + (same(R[R.length - 1], after) ? 1 : 0);
+              const gain = O.filter((q) => !covered.has(key(q[0], q[1]))).length;
+              if (!best || gain > best.gain || (gain === best.gain && turns < best.turns)) best = { O, R, at, turns, gain };
+            }
+          }
         }
-        if (joined) break;
       }
-      if (!joined) break;
+      if (!best) break;
+      walk = walk.slice(0, best.at + 1).concat(best.R.slice(1), [best.R[0]], walk.slice(best.at + 1));
+      best.O.forEach((q) => covered.add(key(q[0], q[1])));
     }
     // begin at his own tile (the visit that leads on in the direction he faces)
     let at = walk.findIndex((q, i) => q[0] === g.x && q[1] === g.y && (() => { const n = walk[(i + 1) % walk.length]; return n[0] === g.x + DIRS[TURN[startH]][0] && n[1] === g.y + DIRS[TURN[startH]][1]; })());
