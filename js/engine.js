@@ -14,7 +14,7 @@
  *   A guard who loses the thief runs on down a way with only one way on (up to 12 steps),
  *   and gives up at the first choice of ways or a dead end.
  *   items      { E, X, $, P, r, b, g } -> "x,y" or a list of them
- *              entrance, emergency exits, safe, power panel, keys, pistol
+ *              entrances (every one is also an exit, and you choose which to come in by), emergency exits, safe, power panel, keys, pistol
  *   furniture  "type x,y" – plant, fridge, wardrobe, bookshelf: block walking and sight
  *   guards     [{ at: [x, y], dir, path, route, spin, card }]
  *              route: waypoints [[x, y], ...] he walks between by the shortest way; back the same
@@ -68,15 +68,16 @@
       if (x >= w || y >= h || cells[i] !== '.') throw new Error(`${def.name}: cannot place ${ch} at ${x},${y}`);
       cells[i] = ch;
     };
-    let start = null;
+    const entrances = []; // every entrance is also an exit; the player picks which one to come in by
     for (const [ch, value] of Object.entries(def.items || {})) {
       for (const spec of [].concat(value)) {
         const [x, y] = spec.split(',').map(Number);
         put(x, y, ch);
-        if (ch === 'E') start = [x, y];
+        if (ch === 'E') entrances.push([x, y]);
       }
     }
-    if (!start) throw new Error('Level ' + def.name + ' has no entrance');
+    if (!entrances.length) throw new Error('Level ' + def.name + ' has no entrance');
+    const start = entrances[0];
     const furniture = (def.furniture || []).map(parseFurniture);
     for (const f of furniture) {
       for (let y = f.y; y < f.y + f.h; y++) {
@@ -85,7 +86,7 @@
     }
     const guards = (def.guards || []).map((cfg, i) => makeGuard(String(i + 1), cfg.at[0], cfg.at[1], cfg));
 
-    const L = { def, w, h, cells, rooms, start, guards, furniture, edges: new Array(h * (w + 1) + (h + 1) * w).fill('') };
+    const L = { def, w, h, cells, rooms, start, entrances, guards, furniture, edges: new Array(h * (w + 1) + (h + 1) * w).fill('') };
     const room = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? null : rooms[y * w + x]);
     for (let y = 0; y < h; y++) {
       for (let x = 0; x <= w; x++) if (room(x - 1, y) !== room(x, y)) L.edges[edgeId(L, x, y, 'l')] = '#';
@@ -138,9 +139,11 @@
     };
   }
 
-  function initialState(level) {
+  /* `from` is the number of the entrance he comes in by (the first one if not given) */
+  function initialState(level, from = 0) {
+    const at = level.entrances[from] || level.start;
     const s = {
-      x: level.start[0], y: level.start[1], face: 'u',
+      x: at[0], y: at[1], face: 'u',
       loot: false, gun: false, ammo: 0, card: false, power: true,
       keys: '',          // collected key letters
       opened: [],        // cell indexes of doors that are now open

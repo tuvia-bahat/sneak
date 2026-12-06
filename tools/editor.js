@@ -17,7 +17,7 @@
   /* ---------- the model ---------- */
   let M;
   function blank(w, h) {
-    return { name: '', w, h, floor: new Array(w * h).fill(0), wv: new Set(), wh: new Set(), dv: new Set(), dh: new Set(), E: null, S: null, furn: [], guards: [] };
+    return { name: '', w, h, floor: new Array(w * h).fill(0), wv: new Set(), wh: new Set(), dv: new Set(), dh: new Set(), E: [], S: null, furn: [], guards: [] };
   }
   const idx = (x, y) => y * M.w + x;
   const isFloor = (x, y) => x >= 0 && y >= 0 && x < M.w && y < M.h && !!M.floor[idx(x, y)];
@@ -111,7 +111,7 @@
     for (const key of M.dv) { const [x, y] = key.split(',').map(Number); if (isFloor(x - 1, y) && isFloor(x, y)) doors.push(`v${x}:${y}`); }
     for (const key of M.dh) { const [x, y] = key.split(',').map(Number); if (isFloor(x, y - 1) && isFloor(x, y)) doors.push(`h${y}:${x}`); }
     const items = {};
-    if (M.E) items.E = M.E.join(',');
+    if (M.E.length) items.E = M.E.map((p) => p.join(','));
     if (M.S) items.$ = M.S.join(',');
     const def = { name: M.name, plan, walls, items, furniture: M.furn.map((f) => `${f.type} ${f.x},${f.y}`) };
     if (doors.length) def.doors = { '+': doors };
@@ -136,7 +136,7 @@
         if (x > 0 && isFloor(x - 1, y)) { const t = L.edges[E.edgeId(L, x, y, 'l')]; if (t === '#') M.wv.add(`${x},${y}`); else if (t === '+') M.dv.add(`${x},${y}`); }
         if (y > 0 && isFloor(x, y - 1)) { const t = L.edges[E.edgeId(L, x, y, 'u')]; if (t === '#') M.wh.add(`${x},${y}`); else if (t === '+') M.dh.add(`${x},${y}`); }
         const c = L.cells[idx(x, y)];
-        if (c === 'E') M.E = [x, y];
+        if (c === 'E') M.E.push([x, y]);
         if (c === '$') M.S = [x, y];
       }
     }
@@ -158,7 +158,7 @@
     for (const k of old.wh) { const [x, y] = k.split(',').map(Number); if (keep(x, y)) M.wh.add(k); }
     for (const k of old.dv) { const [x, y] = k.split(',').map(Number); if (keep(x, y)) M.dv.add(k); }
     for (const k of old.dh) { const [x, y] = k.split(',').map(Number); if (keep(x, y)) M.dh.add(k); }
-    M.E = old.E && keep(...old.E) ? old.E : null;
+    M.E = old.E.filter((p) => keep(...p));
     M.S = old.S && keep(...old.S) ? old.S : null;
     M.furn = old.furn.filter((f) => keep(f.x, f.y));
     M.guards = old.guards.filter((g) => keep(g.x, g.y)).map((g) => ({ ...g, route: g.route.filter((p) => keep(p[0], p[1])) }));
@@ -170,7 +170,7 @@
     ['floor', 'Floor', 'Click or drag to add floor. Start on a floor tile to erase floor.'],
     ['wall', 'Wall', 'Click an edge between two floor tiles to add or remove a wall. Outer walls are automatic.'],
     ['door', 'Door', 'Click an edge between two floor tiles for an automatic door: it opens only while someone passes, and blocks sight. Click again to remove.'],
-    ['entrance', 'Entrance', 'Click a floor tile: where you start and finish. It should touch the outside.'],
+    ['entrance', 'Entrance', 'Click a floor tile next to the outside to add an entrance. Every entrance is also an exit, and the player chooses which one to come in by. Click an entrance again to remove it.'],
     ['safe', 'Safe', 'Click a floor tile for the loot.'],
     ['furniture', 'Furniture', 'Click to place the chosen piece, click it again to remove. It blocks walking and sight.'],
     ['guard', 'Guard', 'Click a free tile to add a guard. Click a guard to select him; click again to turn him.'],
@@ -192,7 +192,7 @@
 
   /* clearing a tile of everything standing on it, except patrol waypoints */
   function clearTile(x, y) {
-    if (same(M.E, x, y)) M.E = null;
+    M.E = M.E.filter((p) => !same(p, x, y));
     if (same(M.S, x, y)) M.S = null;
     const f = furnAt(x, y); if (f >= 0) M.furn.splice(f, 1);
     const g = guardAt(x, y); if (g >= 0) { M.guards.splice(g, 1); if (sel === g) sel = -1; else if (sel > g) sel--; }
@@ -216,7 +216,7 @@
   function clickTile(x, y, first) {
     if (tool === 'floor') return;
     if (!isFloor(x, y)) return;
-    if (tool === 'entrance') { clearTile(x, y); M.E = [x, y]; }
+    if (tool === 'entrance') { if (M.E.some((p) => same(p, x, y))) M.E = M.E.filter((p) => !same(p, x, y)); else { clearTile(x, y); M.E.push([x, y]); } }
     else if (tool === 'safe') { clearTile(x, y); M.S = [x, y]; }
     else if (tool === 'furniture') {
       const f = furnAt(x, y);
@@ -348,9 +348,9 @@
   function problemsOf(L) {
     const out = [];
     if (!M.floor.some(Boolean)) out.push('Draw some floor first.');
-    if (!M.E) out.push('Place the entrance.');
+    if (!M.E.length) out.push('Place an entrance.');
     if (!M.S) out.push('Place the safe.');
-    if (M.E && !['u', 'r', 'd', 'l'].some((d) => !isFloor(M.E[0] + DIRS[d][0], M.E[1] + DIRS[d][1]))) out.push('The entrance does not touch the outside.');
+    if (M.E.some((e) => !['u', 'r', 'd', 'l'].some((d) => !isFloor(e[0] + DIRS[d][0], e[1] + DIRS[d][1])))) out.push('An entrance does not touch the outside.');
     M.guards.forEach((g, i) => {
       if (walkOf(g).length && g.loose) out.push(`Guard ${i + 1}: part of his route is not joined to the rest.`);
       if (!walkOf(g).length) {
@@ -359,19 +359,21 @@
         if (wall) out.push(`Guard ${i + 1} stares at a wall.`);
       }
     });
-    if (L && M.E && M.S) {
-      // reachability from the entrance by walking
-      const seen = new Set([`${M.E[0]},${M.E[1]}`]), q = [M.E];
-      for (let k = 0; k < q.length; k++) {
-        for (const d of TURN) {
-          const [x, y] = [q[k][0] + DIRS[d][0], q[k][1] + DIRS[d][1]], key = `${x},${y}`;
-          if (seen.has(key) || x < 0 || y < 0 || x >= L.w || y >= L.h) continue;
-          const c = E.cellAt(L, x, y);
-          if (c === '#' || c === 'C' || c === 'F' || E.edgeAt(L, q[k][0], q[k][1], d) === '#') continue;
-          seen.add(key); q.push([x, y]);
+    if (L && M.E.length && M.S) {
+      // the safe must be reachable by walking from every entrance
+      for (const e0 of M.E) {
+        const seen = new Set([`${e0[0]},${e0[1]}`]), q = [e0];
+        for (let k = 0; k < q.length; k++) {
+          for (const d of TURN) {
+            const [x, y] = [q[k][0] + DIRS[d][0], q[k][1] + DIRS[d][1]], key = `${x},${y}`;
+            if (seen.has(key) || x < 0 || y < 0 || x >= L.w || y >= L.h) continue;
+            const c = E.cellAt(L, x, y);
+            if (c === '#' || c === 'C' || c === 'F' || E.edgeAt(L, q[k][0], q[k][1], d) === '#') continue;
+            seen.add(key); q.push([x, y]);
+          }
         }
+        if (!seen.has(`${M.S[0]},${M.S[1]}`)) { out.push('The safe cannot be reached from every entrance.'); break; }
       }
-      if (!seen.has(`${M.S[0]},${M.S[1]}`)) out.push('The safe cannot be reached from the entrance.');
     }
     return out;
   }
@@ -390,19 +392,19 @@
     try { localStorage.setItem(DRAFT, JSON.stringify(def)); } catch (e) { /* ignore */ }
     L = null; let err = '';
     let seen = def;
-    if (!M.E) { // the picture needs an entrance: borrow a free tile until a real one is placed
+    if (!M.E.length) { // the picture needs an entrance: borrow a free tile until a real one is placed
       let spot = null;
       for (let y = 0; y < M.h && !spot; y++) for (let x = 0; x < M.w && !spot; x++) if (isFloor(x, y) && furnAt(x, y) < 0 && guardAt(x, y) < 0 && !same(M.S, x, y)) spot = [x, y];
       if (spot) seen = { ...def, items: { ...def.items, E: spot.join(',') } };
     }
-    if (M.E || seen !== def) { try { L = E.parseLevel(seen); } catch (e) { err = e.message; } }
+    if (M.E.length || seen !== def) { try { L = E.parseLevel(seen); } catch (e) { err = e.message; } }
     const problems = problemsOf(L);
     if (err) problems.push(err);
     $('#msg').textContent = problems.length ? problems[0] : 'Ready. Press "Find the fastest solution".';
     cur = L ? { states: [E.initialState(L)], results: [] } : null;
     cursor = 0; anim = null; playing = false;
     box = { x0: R.project(0, M.h)[0] - 70, x1: R.project(M.w, 0)[0] + 70, y0: R.project(0, 0, 1.4)[1] - 20, y1: R.project(M.w, M.h, -0.22)[1] + 50 };
-    $('#solve').disabled = !(L && M.E && M.S);
+    $('#solve').disabled = !(L && M.E.length && M.S);
     $('#watch').disabled = !(L && M.guards.length);
     if (wasWatching && L && M.guards.length) startWatch();
     $('#watch').textContent = watching ? 'Stop watching' : 'Watch guards';
@@ -434,7 +436,7 @@
     if (mine) setMine(false);
     if (worker) { stopSolver(); $('#msg').textContent = 'Stopped.'; return; }
     stopWatch();
-    if (!L || !M.E || !M.S) return;
+    if (!L || !M.E.length || !M.S) return;
     $('#solve').textContent = 'Stop';
     $('#msg').textContent = 'Searching…';
     const def = toDef();
@@ -450,7 +452,7 @@
           : `No solution exists. (${m.states.toLocaleString()} situations checked)`;
         return;
       }
-      const states = [E.initialState(L)], results = [];
+      const states = [E.initialState(L, m.start || 0)], results = [];
       for (const a of m.path) { const r = E.takeTurn(L, states[states.length - 1], a); results.push(r); states.push(r.state); }
       sol = { path: m.path, states, results, turns: m.path.length };
       watching = false; $('#watch').textContent = 'Watch guards';
@@ -491,7 +493,7 @@
 
   /* ---------- playing it yourself: the real game, with this level ---------- */
   function setMine(on) {
-    if (on && (!L || !M.E || !M.S)) { $('#msg').textContent = 'Place the entrance and the safe first.'; return; }
+    if (on && (!L || !M.E.length || !M.S)) { $('#msg').textContent = 'Place the entrance and the safe first.'; return; }
     stopWatch(); stopSolver();
     mine = on;
     $('#mine').textContent = on ? 'Back to editing' : 'Play it myself';

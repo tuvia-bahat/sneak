@@ -156,6 +156,7 @@
     game = {
       index, L, theme, box: R.bounds(L), state: E.initialState(L),
       history: [], anim: null, aiming: false, moves: [], movesFor: null,
+      choosing: L.entrances.length > 1, // several entrances: tap the one to come in by
     };
     particles = [];
     queued = null;
@@ -167,7 +168,7 @@
 
   function updateHud() {
     const { state: s, index } = game;
-    $('#level-stats').textContent = `Level ${index + 1} · Turn ${s.turns}`;
+    $('#level-stats').textContent = game.choosing ? `Level ${index + 1} · Tap the way in` : `Level ${index + 1} · Turn ${s.turns}`;
     const items = [];
     if (s.loot) items.push(['#ffbe3d', 'Loot']);
     if (s.keys.includes('r')) items.push(['#ef5468', 'Red key']);
@@ -188,6 +189,7 @@
   /* Tiles that a tap would act on right now. */
   function legalMoves() {
     const s = game.state;
+    if (game.choosing) return game.L.entrances;
     if (s.status !== 'play') return [];
     if (game.movesFor !== s) {
       game.movesFor = s;
@@ -198,8 +200,17 @@
     return game.moves;
   }
 
+  function chooseEntrance(i) {
+    game.state = E.initialState(game.L, i);
+    game.choosing = false;
+    game.movesFor = null;
+    cam.follow = !cam.all;
+    audio.play('click');
+    updateHud();
+  }
+
   function act(action) {
-    if (!game || modalOpen()) return;
+    if (!game || modalOpen() || game.choosing) return;
     if (game.anim) { queued = action; return; }
     if (game.state.status !== 'play') return;
     if (game.aiming) {
@@ -476,6 +487,12 @@
     const [x, y] = R.unproject(w.x, w.y).map(Math.floor);
     const s = game.state;
     const dx = x - s.x, dy = y - s.y;
+
+    if (game.choosing) {
+      const i = game.L.entrances.findIndex(([ex, ey]) => ex === x && ey === y);
+      if (i >= 0) chooseEntrance(i);
+      return;
+    }
 
     if (game.aiming) {
       // any tile in a straight line picks that direction

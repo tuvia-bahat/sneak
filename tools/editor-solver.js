@@ -7,11 +7,16 @@ self.onmessage = (e) => {
   const { def, quiet, limit } = e.data;
   try {
     const L = E.parseLevel(def);
-    const start = E.initialState(L);
-    const seen = new Set([E.stateKey(start)]);
-    let frontier = [{ s: start, up: null, a: null }];
+    // every entrance is a possible way in: all of them start the search, so it also finds the best one to come in by
+    const seen = new Set();
+    let frontier = [];
+    L.entrances.forEach((_, i) => {
+      const start = E.initialState(L, i);
+      const key = E.stateKey(start);
+      if (!seen.has(key)) { seen.add(key); frontier.push({ s: start, up: null, a: null, from: i }); }
+    });
     const actions = ['u', 'r', 'd', 'l', 'wait'];
-    let depth = 0, states = 1, lastReport = Date.now();
+    let depth = 0, states = frontier.length, lastReport = Date.now();
     while (frontier.length) {
       depth++;
       const next = [];
@@ -24,11 +29,12 @@ self.onmessage = (e) => {
           const s = res.state;
           if (s.status === 'caught') continue;
           if (quiet && s.spotted > 0) continue;
-          const node = { s, up: cur, a };
+          const node = { s, up: cur, a, from: cur.from };
           if (s.status === 'won') {
             const path = [];
-            for (let n = node; n.up; n = n.up) path.push(n.a);
-            self.postMessage({ done: true, solved: true, path: path.reverse(), states, turns: path.length });
+            let n = node;
+            for (; n.up; n = n.up) path.push(n.a);
+            self.postMessage({ done: true, solved: true, start: n.from, path: path.reverse(), states, turns: path.length });
             return;
           }
           const key = E.stateKey(s);
