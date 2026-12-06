@@ -25,6 +25,56 @@
   const furnAt = (x, y) => M.furn.findIndex((f) => f.x === x && f.y === y);
   const guardAt = (x, y) => M.guards.findIndex((g) => g.x === x && g.y === y);
 
+  /* The painted tiles of a guard (plus the tile he stands on) make one walk, worked out here:
+   *  - a ring: he goes round it for ever;
+   *  - a line: he walks it end to end and back, passing the middle without a stop (turns only at the ends);
+   *  - anything else (branches): he goes out along every branch and back.
+   * Where he starts does not matter. Returns the waypoints after his own tile; a walk that ends on
+   * his own tile is a loop. */
+  function walkOf(g) {
+    g.loose = 0;
+    if (!g.route.length) return [];
+    const key = (x, y) => x + ',' + y, T = new Map([[key(g.x, g.y), [g.x, g.y]]]);
+    g.route.forEach((p) => T.set(key(p[0], p[1]), p));
+    const nbs = (p) => TURN.map((d) => [p[0] + DIRS[d][0], p[1] + DIRS[d][1], d]).filter((q) => T.has(key(q[0], q[1])));
+    const start = [g.x, g.y], comp = new Map([[key(g.x, g.y), start]]), queue = [start];
+    for (let k = 0; k < queue.length; k++) for (const q of nbs(queue[k])) if (!comp.has(key(q[0], q[1]))) { comp.set(key(q[0], q[1]), q); queue.push(q); }
+    g.loose = T.size - comp.size;
+    if (comp.size < 2) return [];
+    const inComp = (p) => nbs(p).filter((q) => comp.has(key(q[0], q[1])));
+    const deg = (p) => inComp(p).length;
+    const all = [...comp.values()];
+    const first = (p) => { const n = inComp(p); return n.find((q) => q[2] === g.dir) || n[0]; };
+    if (all.length >= 4 && all.every((p) => deg(p) === 2)) {
+      // a ring: round and back to the start
+      const out = []; let prev = start, at = first(start);
+      while (at[0] !== start[0] || at[1] !== start[1]) {
+        out.push([at[0], at[1]]);
+        const next = inComp(at).find((q) => !(q[0] === prev[0] && q[1] === prev[1])); prev = at; at = next;
+      }
+      return out.concat([start.slice()]);
+    }
+    const ends = all.filter((p) => deg(p) === 1);
+    if (ends.length === 2 && all.every((p) => deg(p) <= 2)) {
+      // a line: lay it out from one end
+      const line = [ends[0]]; let prev = null;
+      while (line.length < all.length) { const at = line[line.length - 1]; const next = inComp(at).find((q) => !prev || !(q[0] === prev[0] && q[1] === prev[1])); prev = at; line.push(next); }
+      const k = line.findIndex((p) => p[0] === start[0] && p[1] === start[1]);
+      const A = [line[0][0], line[0][1]], B = [line[line.length - 1][0], line[line.length - 1][1]];
+      if (k === 0) return [B];
+      if (k === line.length - 1) return [A];
+      // in the middle: first to the end he faces (else the far one), then the other, then back past the start
+      const ahead = line[k + 1], behind = line[k - 1];
+      const dirTo = (q) => TURN.find((d) => start[0] + DIRS[d][0] === q[0] && start[1] + DIRS[d][1] === q[1]);
+      const toB = dirTo(ahead) === g.dir || dirTo(behind) !== g.dir;
+      return toB ? [B, A, start.slice()] : [A, B, start.slice()];
+    }
+    // branches: out along each and back
+    const out = [], seen = new Set([key(start[0], start[1])]);
+    (function dfs(p) { for (const q of inComp(p)) { if (seen.has(key(q[0], q[1]))) continue; seen.add(key(q[0], q[1])); out.push([q[0], q[1]]); dfs(q); out.push([p[0], p[1]]); } })(start);
+    return out;
+  }
+
   function toDef() {
     const plan = [];
     for (let y = 0; y < M.h; y++) {
@@ -45,7 +95,9 @@
     if (doors.length) def.doors = { '+': doors };
     def.guards = M.guards.map((g) => {
       const o = { at: [g.x, g.y], dir: g.dir };
-      if (g.route.length) o.route = g.route.map((p) => p.slice());
+      const walk = walkOf(g);
+      if (walk.length) o.route = walk;
+      if (g.route.length) o.tiles = g.route.map((p) => p.slice()); // the painted tiles, so the editor can show them again
       return o;
     });
     return def;
@@ -71,7 +123,7 @@
       if (!m) continue;
       for (let yy = 0; yy < +(m[5] || 1); yy++) for (let xx = 0; xx < +(m[4] || 1); xx++) M.furn.push({ type: m[1], x: +m[2] + xx, y: +m[3] + yy });
     }
-    M.guards = (def.guards || []).map((g) => ({ x: g.at[0], y: g.at[1], dir: g.dir || 'd', route: (g.route || []).map((p) => p.slice()) }));
+    M.guards = (def.guards || []).map((g) => ({ x: g.at[0], y: g.at[1], dir: g.dir || 'd', route: (g.tiles || g.route || []).map((p) => p.slice()) }));
   }
 
   function resize(w, h) {
@@ -277,7 +329,8 @@
     if (!M.S) out.push('Place the safe.');
     if (M.E && !['u', 'r', 'd', 'l'].some((d) => !isFloor(M.E[0] + DIRS[d][0], M.E[1] + DIRS[d][1]))) out.push('The entrance does not touch the outside.');
     M.guards.forEach((g, i) => {
-      if (!g.route.length) {
+      if (walkOf(g).length && g.loose) out.push(`Guard ${i + 1}: part of his route is not joined to the rest.`);
+      if (!walkOf(g).length) {
         const [dx, dy] = DIRS[g.dir], x = g.x + dx, y = g.y + dy;
         const wall = !isFloor(x, y) || (L && (['#', '+'].includes(E.edgeAt(L, g.x, g.y, g.dir)) || ['C', 'F'].includes(E.cellAt(L, x, y))));
         if (wall) out.push(`Guard ${i + 1} stares at a wall.`);
@@ -442,7 +495,7 @@
     }
   }
 
-  window.SNEAK_EDITOR = { clickTile, setTool: (t) => { tool = t; }, get sel() { return sel; }, get M() { return M; } }; // for checking
+  window.SNEAK_EDITOR = { walkOf, clickTile, setTool: (t) => { tool = t; }, get sel() { return sel; }, get M() { return M; } }; // for checking
   let pickKey = '';
   function syncPicker() {
     if (!M) return;
