@@ -15,7 +15,8 @@
  *              entrance, emergency exits, safe, power panel, keys, pistol
  *   furniture  "type x,y" – plant, fridge, wardrobe, bookshelf: block walking and sight
  *   guards     [{ at: [x, y], dir, path, route, spin, card }]
- *              route: waypoints [[x, y], ...] he walks between by the shortest way
+ *              route: waypoints [[x, y], ...] he walks between by the shortest way; back the same
+ *                     way at the end, unless the last waypoint is his own start (then a loop)
  *
  * Edges are written "v3:0-4" (vertical line on the left of column 3, rows 0..4)
  * or "h2:1-5" (horizontal line on top of row 2, columns 1..5).
@@ -112,6 +113,11 @@
         route.push([cx, cy]);
       }
     }
+    // The round: if it ends back on the start it is a loop. Otherwise the guard walks it to
+    // the end and back the same way (start, A, B, A, start, ...).
+    const last = route[route.length - 1];
+    if (route.length > 2 && last[0] === x && last[1] === y) route.pop();
+    else if (route.length > 2) route.push(...route.slice(1, -1).reverse());
     return {
       id, x, y,
       dir: cfg.dir || 'd',
