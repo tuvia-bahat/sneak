@@ -458,7 +458,7 @@
     M.guards.forEach((g, i) => {
       const b = document.createElement('button');
       b.textContent = i + 1; b.className = i === sel ? 'on' : '';
-      b.title = i === sel ? 'Put his route away' : 'Draw this guard's route';
+      b.title = i === sel ? 'Put his route away' : 'Draw the route of this guard';
       b.onclick = () => { sel = sel === i ? -1 : i; };
       box.append(b);
     });
