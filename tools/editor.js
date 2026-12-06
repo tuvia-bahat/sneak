@@ -494,15 +494,18 @@
     paintList();
   }
   function load() {
+    // without a token the levels live in this browser; the file on GitHub only fills an empty list
+    if (!localStorage.getItem(TOKEN) && store.order.length) return;
     pull().then((r) => adopt(r.st)).catch((e) => say('Could not reach GitHub (' + e.message + '); showing the last copy.'));
   }
-  /* change the saved file: fetch the latest, apply the change, write it back */
+  /* change the saved levels. With a GitHub token (optional, set with the Sync button) the change goes
+   * to the file in the repository; without one it is kept in this browser. */
   async function update(change, done, label) {
-    let token = localStorage.getItem(TOKEN);
+    const token = localStorage.getItem(TOKEN);
     if (!token) {
-      token = (prompt('To save to GitHub, paste your token once (it stays only in this browser):') || '').trim();
-      if (!token) { say('Not saved: no token.'); return false; }
-      localStorage.setItem(TOKEN, token);
+      const st = JSON.parse(JSON.stringify(store));
+      change(st); adopt(st); say(done + ' (in this browser)');
+      return true;
     }
     say('Saving…');
     try {
@@ -512,12 +515,16 @@
         method: 'PUT', headers: head(),
         body: JSON.stringify({ message: 'Editor: ' + label, branch: 'main', content: b64e(JSON.stringify(st, null, 1)), ...(sha ? { sha } : {}) }),
       });
-      if (r.status === 401 || r.status === 403 || r.status === 404) { localStorage.removeItem(TOKEN); throw new Error('GitHub refused the token. Press save to try a new one'); }
+      if (r.status === 401 || r.status === 403 || r.status === 404) { localStorage.removeItem(TOKEN); throw new Error('GitHub refused the token, so it was forgotten'); }
       if (!r.ok) throw new Error('GitHub said ' + r.status);
-      adopt(st); say(done);
+      adopt(st); say(done + ' (on GitHub)');
       return true;
     } catch (e) { say('Could not save: ' + e.message); load(); return false; }
   }
+  $('#sync').onclick = () => {
+    const t = (prompt('Optional: paste a GitHub token to keep the levels on GitHub for every device. Leave empty to keep them in this browser only.') || '').trim();
+    if (t) { localStorage.setItem(TOKEN, t); say('Sync is on.'); load(); } else { localStorage.removeItem(TOKEN); say('Levels stay in this browser.'); }
+  };
   $('#save').onclick = () => {
     const name = prompt('Name for this level:', M.name || 'My level');
     if (!name) return;
