@@ -448,6 +448,7 @@
   /* the loop button: only while a guard's route is open */
   let pickKey = '';
   function syncPicker() {
+    if (!M) return;
     const box = $('#picker'), key = tool + '|' + M.guards.length + '|' + sel;
     if (key === pickKey) return;
     pickKey = key;
