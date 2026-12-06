@@ -17,7 +17,7 @@
   /* ---------- the model ---------- */
   let M;
   function blank(w, h) {
-    return { name: '', w, h, floor: new Array(w * h).fill(0), wv: new Set(), wh: new Set(), dv: new Set(), dh: new Set(), E: [], S: null, furn: [], guards: [] };
+    return { name: '', w, h, floor: new Array(w * h).fill(0), wv: new Set(), wh: new Set(), dv: new Set(), dh: new Set(), E: [], S: null, Sf: null, furn: [], guards: [] };
   }
   const idx = (x, y) => y * M.w + x;
   const isFloor = (x, y) => x >= 0 && y >= 0 && x < M.w && y < M.h && !!M.floor[idx(x, y)];
@@ -115,6 +115,7 @@
     if (M.S) items.$ = M.S.join(',');
     const def = { name: M.name, plan, walls, items, furniture: M.furn.map((f) => `${f.type} ${f.x},${f.y}`) };
     if (doors.length) def.doors = { '+': doors };
+    if (M.S && M.Sf) def.safeFront = M.Sf;
     def.guards = M.guards.map((g) => {
       const o = { at: [g.x, g.y], dir: g.dir };
       const walk = walkOf(g);
@@ -137,7 +138,7 @@
         if (y > 0 && isFloor(x, y - 1)) { const t = L.edges[E.edgeId(L, x, y, 'u')]; if (t === '#') M.wh.add(`${x},${y}`); else if (t === '+') M.dh.add(`${x},${y}`); }
         const c = L.cells[idx(x, y)];
         if (c === 'E') M.E.push([x, y]);
-        if (c === '$') M.S = [x, y];
+        if (c === '$') { M.S = [x, y]; M.Sf = def.safeFront || null; }
       }
     }
     for (const spec of def.furniture || []) {
@@ -160,6 +161,7 @@
     for (const k of old.dh) { const [x, y] = k.split(',').map(Number); if (keep(x, y)) M.dh.add(k); }
     M.E = old.E.filter((p) => keep(...p));
     M.S = old.S && keep(...old.S) ? old.S : null;
+    M.Sf = M.S ? old.Sf : null;
     M.furn = old.furn.filter((f) => keep(f.x, f.y));
     M.guards = old.guards.filter((g) => keep(g.x, g.y)).map((g) => ({ ...g, route: g.route.filter((p) => keep(p[0], p[1])) }));
     sel = -1;
@@ -171,7 +173,7 @@
     ['wall', 'Wall', 'Click an edge between two floor tiles to add or remove a wall. Outer walls are automatic.'],
     ['door', 'Door', 'Click an edge between two floor tiles for an automatic door: it opens only while someone passes, and blocks sight. Click again to remove.'],
     ['entrance', 'Entrance', 'Click a floor tile next to the outside to add an entrance. Every entrance is also an exit, and the player chooses which one to come in by. Click an entrance again to remove it.'],
-    ['safe', 'Safe', 'Click a floor tile for the loot.'],
+    ['safe', 'Safe', 'Click a floor tile for the safe. It opens only from the tile in front of its door: click the safe again to turn the door to its other side.'],
     ['furniture', 'Furniture', 'Click to place the chosen piece, click it again to remove. It blocks walking and sight.'],
     ['guard', 'Guard', 'Click a free tile to add a guard. Click a guard to select him; click again to turn him.'],
     ['route', 'Patrol route', 'Choose a guard with the numbered buttons, then paint the tiles he walks (click or drag). Click a painted tile again to take it off. At the end he walks back the same way; paint his own tile last to make the round a loop. Click his number again to put his route away.'],
@@ -193,7 +195,7 @@
   /* clearing a tile of everything standing on it, except patrol waypoints */
   function clearTile(x, y) {
     M.E = M.E.filter((p) => !same(p, x, y));
-    if (same(M.S, x, y)) M.S = null;
+    if (same(M.S, x, y)) { M.S = null; M.Sf = null; }
     const f = furnAt(x, y); if (f >= 0) M.furn.splice(f, 1);
     const g = guardAt(x, y); if (g >= 0) { M.guards.splice(g, 1); if (sel === g) sel = -1; else if (sel > g) sel--; }
   }
@@ -217,7 +219,11 @@
     if (tool === 'floor') return;
     if (!isFloor(x, y)) return;
     if (tool === 'entrance') { if (M.E.some((p) => same(p, x, y))) M.E = M.E.filter((p) => !same(p, x, y)); else { clearTile(x, y); M.E.push([x, y]); } }
-    else if (tool === 'safe') { clearTile(x, y); M.S = [x, y]; }
+    else if (tool === 'safe') {
+      // click the safe again to turn its door to the other visible side
+      if (same(M.S, x, y)) M.Sf = (L && L.safeFront === 'r') ? 'd' : 'r';
+      else { clearTile(x, y); M.S = [x, y]; M.Sf = null; }
+    }
     else if (tool === 'furniture') {
       const f = furnAt(x, y);
       if (f >= 0) { const n = FURN.indexOf(M.furn[f].type) + 1; if (n < FURN.length) M.furn[f].type = FURN[n]; else M.furn.splice(f, 1); } else { clearTile(x, y); M.furn.push({ type: FURN[0], x, y }); dropWaypoints(x, y); }
@@ -359,6 +365,10 @@
         if (wall) out.push(`Guard ${i + 1} stares at a wall.`);
       }
     });
+    if (L && M.S && L.safeFront) {
+      const [fx, fy] = [M.S[0] + DIRS[L.safeFront][0], M.S[1] + DIRS[L.safeFront][1]];
+      if (!isFloor(fx, fy) || E.edgeAt(L, M.S[0], M.S[1], L.safeFront) === '#' || ['#', 'C', 'F'].includes(E.cellAt(L, fx, fy))) out.push('Nothing can stand in front of the safe: click it with the Safe tool to turn its door.');
+    }
     if (L && M.E.length && M.S) {
       // the safe must be reachable by walking from every entrance
       for (const e0 of M.E) {

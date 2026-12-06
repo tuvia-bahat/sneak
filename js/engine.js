@@ -13,6 +13,7 @@
  *              so nobody ever sees through one. An edge with no wall is an open passage.
  *   A guard who loses the thief runs on down a way with only one way on (up to 12 steps),
  *   and gives up at the first choice of ways or a dead end.
+ *   safeFront  'd' or 'r': the side of the safe with its door; it opens only from the tile there (default: below it, else to its right)
  *   items      { E, X, $, P, r, b, g } -> "x,y" or a list of them
  *              entrances (every one is also an exit, and you choose which to come in by), emergency exits, safe, power panel, keys, pistol
  *   furniture  "type x,y" – plant, fridge, wardrobe, bookshelf: block walking and sight
@@ -94,9 +95,19 @@
     for (let y = 0; y <= h; y++) {
       for (let x = 0; x < w; x++) if (room(x, y - 1) !== room(x, y)) L.edges[edgeId(L, x, y, 'u')] = '#';
     }
+    // the safe has a front, and it opens only from the tile in front of it: `safeFront` in the level, else the visible side with open floor
+    const si = cells.indexOf('$');
+    if (si >= 0) {
+      L.safe = [si % w, Math.floor(si / w)];
+    }
     for (const spec of def.open || []) parseEdges(L, spec, '');
     for (const spec of def.walls || []) parseEdges(L, spec, '#');
     for (const [type, list] of Object.entries(def.doors || {})) for (const spec of list) parseEdges(L, spec, type);
+    if (L.safe) {
+      const [sx, sy] = L.safe;
+      const open = (d) => L.edges[edgeId(L, sx, sy, d)] !== '#' && !['#', 'C'].includes(cellAt(L, sx + DIRS[d][0], sy + DIRS[d][1]));
+      L.safeFront = def.safeFront || (!open('d') && open('r') ? 'r' : 'd');
+    }
     return L;
   }
 
@@ -573,6 +584,8 @@
         return null;
       }
       if (c === '$') {
+        // the door of the safe is on its front only: from the side or the back there is nothing to open
+        if (L.safeFront && !(s.x === L.safe[0] + DIRS[L.safeFront][0] && s.y === L.safe[1] + DIRS[L.safeFront][1])) return 'wrongside';
         if (s.loot) return 'empty';
         s.loot = true;
         events.push({ type: 'loot' });

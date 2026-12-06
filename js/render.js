@@ -786,7 +786,7 @@
       if (cell === '$' || cell === 'P') {
         const b = spot(x + 0.5, y + 0.5, cell === '$' ? 0.37 : 0.33);
         b.paint = cell === '$'
-          ? () => drawSafe(c, b, next.loot, frontOf(L, { x, y }), time)
+          ? () => drawSafe(c, b, next.loot, L.safeFront === 'r' ? 'u' : 'v', time)
           : () => drawPanel(c, b, next.power);
         items.push(b);
       } else if ('rbg'.includes(cell) && !next.taken.includes(i)) {
