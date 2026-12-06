@@ -6,3 +6,7 @@ tools/verify-worker.js
 tools/sound.js
 tools/walls.js
 tools/ideas.js
+tools/editor.html
+tools/editor.js
+tools/editor-solver.js
+editor.bat
