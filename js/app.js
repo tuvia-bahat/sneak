@@ -22,7 +22,7 @@
 
   /* ---------- progress ---------- */
   // kept by level name, so that adding or moving levels never hands out stars for one not played
-  const STORE = TEST ? 'sneak.test.progress' : 'sneak.progress.part1.v14';
+  const STORE = TEST ? 'sneak.test.progress' : 'sneak.progress.part1.v15';
   const read = (key) => {
     try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
   };
@@ -139,7 +139,7 @@
   const HELP = `<ul>
     <li>Tap a neighbouring tile to move. Press Wait to stay where you are.</li>
     <li>Reach the safe, take the loot, leave the way you came.</li>
-    <li>Open the safe from the tile in front of it, the side with its door.</li>
+    <li>Open the safe by tapping it from the next tile.</li>
     <li><b style="color:#a56a00">Lit</b> tiles are watched. A guard sees everything ahead and beside him that no wall or tall object hides. A stronger colour means more than one guard.</li>
     <li>Only a guard who sees you himself comes after you.</li>
     <li>He shows <b style="color:var(--coral)">!</b> and walks to the last tile where he saw you. If he saw you step away from it, he follows that one step.</li>

@@ -173,7 +173,7 @@
     ['wall', 'Wall', 'Click an edge between two floor tiles to add or remove a wall. Outer walls are automatic.'],
     ['door', 'Door', 'Click an edge between two floor tiles for an automatic door: it opens only while someone passes, and blocks sight. Click again to remove.'],
     ['entrance', 'Entrance', 'Click a floor tile next to the outside to add an entrance. Every entrance is also an exit, and the player chooses which one to come in by. Click an entrance again to remove it.'],
-    ['safe', 'Safe', 'Click a floor tile for the safe. It opens only from the tile in front of its door: click the safe again to turn the door to its other side.'],
+    ['safe', 'Safe', 'Click a floor tile for the safe. It opens from any tile next to it.'],
     ['furniture', 'Furniture', 'Click to place the chosen piece, click it again to remove. It blocks walking and sight.'],
     ['guard', 'Guard', 'Click a free tile to add a guard. Click a guard to select him; click again to turn him.'],
     ['route', 'Patrol route', 'Choose a guard with the numbered buttons, then paint the tiles he walks (click or drag). Click a painted tile again to take it off. At the end he walks back the same way; paint his own tile last to make the round a loop. Click his number again to put his route away.'],
@@ -220,9 +220,7 @@
     if (!isFloor(x, y)) return;
     if (tool === 'entrance') { if (M.E.some((p) => same(p, x, y))) M.E = M.E.filter((p) => !same(p, x, y)); else { clearTile(x, y); M.E.push([x, y]); } }
     else if (tool === 'safe') {
-      // click the safe again to turn its door to the other visible side
-      if (same(M.S, x, y)) M.Sf = (L && L.safeFront === 'r') ? 'd' : 'r';
-      else { clearTile(x, y); M.S = [x, y]; M.Sf = null; }
+      if (!same(M.S, x, y)) { clearTile(x, y); M.S = [x, y]; M.Sf = null; }
     }
     else if (tool === 'furniture') {
       const f = furnAt(x, y);
@@ -365,10 +363,6 @@
         if (wall) out.push(`Guard ${i + 1} stares at a wall.`);
       }
     });
-    if (L && M.S && L.safeFront) {
-      const [fx, fy] = [M.S[0] + DIRS[L.safeFront][0], M.S[1] + DIRS[L.safeFront][1]];
-      if (!isFloor(fx, fy) || E.edgeAt(L, M.S[0], M.S[1], L.safeFront) === '#' || ['#', 'C', 'F'].includes(E.cellAt(L, fx, fy))) out.push('Nothing can stand in front of the safe: click it with the Safe tool to turn its door.');
-    }
     if (L && M.E.length && M.S) {
       // the safe must be reachable by walking from every entrance
       for (const e0 of M.E) {
